@@ -5,7 +5,7 @@ import { deckHeight, toX, toZ } from './boat-view';
 
 // Decorative geometry is batched by material. Furniture and windows add detail
 // without turning hundreds of pieces into hundreds of draw calls.
-class ModelBuilder {
+export class ModelBuilder {
   private batches = new Map<string, { color: string; opacity: number; pieces: THREE.BufferGeometry[] }>();
   add(geometry: THREE.BufferGeometry, color: string, position: [number, number, number], rotation = new THREE.Euler(), opacity = 1) {
     geometry.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...position), new THREE.Quaternion().setFromEuler(rotation), new THREE.Vector3(1, 1, 1)));
@@ -35,7 +35,7 @@ class ModelBuilder {
     return group;
   }
 }
-function outline(length: number, width: number, pointed = true) {
+export function outline(length: number, width: number, pointed = true) {
   const shape = new THREE.Shape(); const aft = -length / 2; const front = length / 2; const side = width / 2;
   shape.moveTo(aft + .7, -side); shape.lineTo(front - (pointed ? 5 : .6), -side);
   if (pointed) {

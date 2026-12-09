@@ -1,8 +1,8 @@
 # hackathon-corsica-ferries
 
-Prototype mobile iOS et Android pour choisir, réserver et rejoindre une cabine Corsica Ferries.
+Application web responsive pour choisir, réserver et rejoindre une cabine Corsica Ferries. Le code commun reste aussi utilisable par les applications iOS et Android.
 
-**État : premier jet avec réservation et bateau 3D.** Les essais sur appareils restent suspendus à la demande de l’utilisateur. Voir [l’état de l’implémentation 3D](docs/ETAT-RESERVATION-3D.md) et [l’historique du socle](docs/ETAT-PREMIER-JET.md).
+**Livrable principal : le web**, confirmé le 9 décembre 2026 à partir du sujet officiel. Bateau 3D, choix de cabines proches et retour de sélection vers une réservation de démonstration sont disponibles. Voir [l’état web et les prochaines étapes](docs/ETAT-WEB.md). Les anciens états mobile restent dans [l’historique 3D](docs/ETAT-RESERVATION-3D.md) et [l’historique du socle](docs/ETAT-PREMIER-JET.md).
 
 ## Commandes pour développer
 
@@ -42,13 +42,31 @@ npm run dev:api
 
 Laisser ce terminal ouvert. PostgreSQL tourne en arrière-plan ; l’API écoute sur le port **3001** et redémarre automatiquement lorsque son code est modifié.
 
-**Terminal 2 — démarrer Metro pour l’app mobile :**
+**Terminal 2 — démarrer l’application web :**
+
+```sh
+npm run dev:web
+```
+
+Ouvrir **http://localhost:8081** dans le navigateur. Aucune compilation Xcode, aucun émulateur et aucune installation d’application ne sont nécessaires pour ce parcours. Les changements React/TypeScript se mettent à jour pendant le développement.
+
+Pour explorer le module dans une réservation existante : accueil → **J’ai déjà une réservation** → **Choisir sur le bateau** → **Voyager ensemble**. Ce parcours simule une intégration ; il n’appelle aucun outil officiel de la compagnie.
+
+**Exporter la version web :**
+
+```sh
+npm run build:web
+```
+
+Le résultat est dans `apps/mobile/dist/`. Pour un hébergement, servir ce dossier et renvoyer les routes telles que `/cabins` vers `index.html` (application monopage). L’API et PostgreSQL restent des services séparés. Rien n’est publié automatiquement par cette commande.
+
+**Variante — développer les applications natives :**
 
 ```sh
 npm run dev:mobile
 ```
 
-Laisser ce terminal ouvert également. Metro sert le code de l’app sur le port **8081**. Ouvrir l’app de développement déjà installée sur le simulateur, l’émulateur ou le téléphone et la connecter à ce serveur. Depuis le terminal interactif Metro, `i` ouvre iOS et `a` ouvre Android si l’app est déjà installée.
+Metro sert le code de l’app sur le port **8081**. Ouvrir l’app de développement déjà installée sur le simulateur, l’émulateur ou le téléphone et la connecter à ce serveur. Depuis le terminal interactif Metro, `i` ouvre iOS et `a` ouvre Android si l’app est déjà installée. Garder un seul serveur Metro sur ce port ; le serveur web peut aussi servir le code natif.
 
 **Terminal 3 — compiler et installer l’app si nécessaire :**
 
@@ -105,6 +123,14 @@ Ouvrir directement `CorsicaCabines.xcodeproj` laisse les dépendances CocoaPods 
 Le script `postinstall` applique un contournement ciblé pour `expo-dev-launcher` 58.1.0 : il conserve la disposition par défaut de sa barre de développement, car cette version référence une API du SDK iOS 27.1 absente de Xcode 27.0. Ce contournement concerne le lanceur Expo, pas l’interface de l’app. Il est dans `scripts/patch-expo-launcher.mjs` et devra être retiré après correction amont.
 
 ### Connexion depuis un téléphone
+
+Pour **le site web**, ouvrir `http://ADRESSE_IP_DU_MAC:8081` dans le navigateur du téléphone. Dans `apps/api/.env`, ajouter cette origine à `CORS_ORIGINS`, par exemple :
+
+```dotenv
+CORS_ORIGINS=http://localhost:8081,http://127.0.0.1:8081,http://192.168.1.18:8081
+```
+
+Configurer aussi `EXPO_PUBLIC_API_URL` ci-dessous avec la même IP et le port `3001`, puis redémarrer l’API et Metro. Pour un hébergement HTTPS, utiliser également une API HTTPS et autoriser l’origine exacte du site dans `CORS_ORIGINS`.
 
 Le téléphone et le poste de développement doivent être sur le même réseau Wi-Fi. L’API écoute sur le port **3001**. Sur un téléphone, `localhost` désigne le téléphone lui-même : utiliser l’adresse réseau de l’ordinateur.
 

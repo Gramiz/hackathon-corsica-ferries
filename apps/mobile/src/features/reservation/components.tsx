@@ -17,7 +17,7 @@ export function RoundButton({ icon, label, onPress, disabled = false, size = 48 
 export function Panel({ title, visible, onClose, children, footer }: { title: string; visible: boolean; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   const c = useColors(); const inset = useSafeAreaInsets();
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-    <View style={styles.backdrop}><Pressable accessibilityRole="button" accessibilityLabel="Fermer le panneau" onPress={onClose} style={StyleSheet.absoluteFill} /><View accessibilityViewIsModal style={[styles.panel, { backgroundColor: c.background, paddingBottom: Math.max(inset.bottom, 20), maxHeight: '88%' }]}>
+    <View style={styles.backdrop}><Pressable accessibilityRole="button" accessibilityLabel="Fermer le panneau" onPress={onClose} style={StyleSheet.absoluteFill} /><View accessibilityViewIsModal style={[styles.panel, { backgroundColor: c.background, paddingBottom: Math.max(inset.bottom, 20), maxHeight: '88%',width: '100%',maxWidth: 720,alignSelf: 'center' }]}>
       <View style={styles.panelHeading}><Text accessibilityRole="header" style={{ color: c.ink, fontSize: 24, fontWeight: '700', flex: 1 }}>{title}</Text><RoundButton icon="close" label="Fermer" onPress={onClose} /></View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, gap: 16, paddingBottom: 20 }}>{children}</ScrollView>
       {footer && <View style={{ paddingHorizontal: 24, paddingTop: 12 }}>{footer}</View>}

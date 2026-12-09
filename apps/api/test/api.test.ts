@@ -7,6 +7,7 @@ import { buildApp } from '../src/app';
 import { databaseUrl } from '../src/db/pool';
 import { migrate } from '../src/db/migrate';
 import { seed } from '../src/db/seed';
+import { defaultSearch,demoSailings } from '@corsica/shared';
 
 const schema = `test_${randomUUID().replaceAll('-', '')}`;
 const admin = new Pool({ connectionString: databaseUrl });
@@ -34,6 +35,15 @@ after(async () => {
   await pool.end();
   await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
   await admin.end();
+});
+test('le navigateur autorisé peut envoyer les en-têtes de session, sans ouvrir les autres origines', async () => {
+  const headers = { origin: 'http://localhost:8081', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type,x-sailing-id' };
+  const allowed = await app.inject({ method: 'OPTIONS', url: '/selection/validate', headers });
+  assert.equal(allowed.statusCode, 204);
+  assert.equal(allowed.headers['access-control-allow-origin'], headers.origin);
+  assert.match(String(allowed.headers['access-control-allow-headers']), /Authorization/i);
+  const denied = await app.inject({ method: 'OPTIONS', url: '/selection/validate', headers: { ...headers, origin: 'https://other.example' } });
+  assert.equal(denied.headers['access-control-allow-origin'], undefined);
 });
 test('les actions équipage exigent le bon rôle', async () => {
   assert.equal((await app.inject('/state')).statusCode, 401);
@@ -91,4 +101,28 @@ test('les comptes de démo peuvent être désactivés', async () => {
   const production = await buildApp(pool, { demoMode: false });
   try { assert.equal((await production.inject({ method: 'POST', url: '/demo/sessions', payload: { role: 'crew' } })).statusCode, 404); }
   finally { await production.close(); }
+});
+test('le module valide une sélection sans réserver et recalcule les prix côté serveur', async () => {
+  const passenger=await token();
+  const search={ ...defaultSearch(),adults: 4,children: 2,babies: 0 };
+  const sailing=demoSailings(search)[0]!;
+  const payload={ reservationId: 'DEMO-TEST-001',cabinIds: ['6101','6103'],journey: { sailingId: sailing.id,search } };
+  const selected=await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload });
+  assert.equal(selected.statusCode,200); assert.equal(selected.json().cabinsTotalCents,undefined);
+  assert.equal(selected.json().cabinTotalCents,15300); assert.equal(selected.json().status,'selection');
+  assert.equal(selected.json().reservationId,payload.reservationId);
+  assert.equal((await pool.query('SELECT * FROM bookings')).rowCount,0);
+  const booked=await app.inject({ method: 'POST',url: '/bookings',headers: auth(passenger),payload: { cabinIds: ['6101'],journey: { sailingId: sailing.id,search: { ...search,adults: 2,children: 0 } } } });
+  assert.equal(booked.statusCode,201);
+  assert.equal((await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload })).statusCode,409);
+});
+test('le module refuse une capacité insuffisante, ignore les prix clients et refuse un accès équipage', async () => {
+  const search={ ...defaultSearch(),adults: 4,children: 2,babies: 0 };
+  const payload={ reservationId: 'DEMO-TEST-002',cabinIds: ['6101'],journey: { sailingId: demoSailings(search)[0]!.id,search } };
+  const passenger=await token();
+  assert.equal((await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload })).statusCode,400);
+  const priced=await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload: { ...payload,cabinIds: ['6101','6103'],priceCents: 1 } });
+  assert.equal(priced.statusCode,200); assert.equal(priced.json().cabinTotalCents,15300);
+  const crew=await token('crew');
+  assert.equal((await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(crew),payload })).statusCode,403);
 });

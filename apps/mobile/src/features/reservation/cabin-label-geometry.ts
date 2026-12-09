@@ -22,7 +22,7 @@ export function createCabinLabelGeometry(cabins: Cabin[], y: number) {
   for (const cabin of cabins) {
     const x = (cabin.x + cabin.width / 2) / 1000 * 32 - 16;
     const z = (cabin.y + cabin.height / 2 - 90) / 180 * 5.8;
-    for (const [label, size, offset] of [[cabin.id, 0.105, -0.07], [String(Math.round(cabin.priceCents / 100)), 0.075, 0.11]] as const) {
+    for (const [label, size, offset] of [[cabin.id, 0.15, -0.01], [String(Math.round(cabin.priceCents / 100)), 0.15, 0.16]] as const) {
       const glyphs = [...label].map(digit => digits.get(digit)).filter(glyph => glyph !== undefined);
       let cursor = -glyphs.reduce((sum, glyph) => sum + glyph.advance, 0) / 2;
       for (const glyph of glyphs) {

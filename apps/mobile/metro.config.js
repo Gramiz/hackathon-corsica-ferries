@@ -10,7 +10,7 @@ const config = getDefaultConfig(__dirname);
 const threeModule = path.join(path.dirname(require.resolve('three')), 'three.module.js');
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (moduleName === 'three' && (platform === 'ios' || platform === 'android')) {
+  if (moduleName === 'three' && (platform === 'ios' || platform === 'android' || platform === 'web')) {
     return { type: 'sourceFile', filePath: threeModule };
   }
 

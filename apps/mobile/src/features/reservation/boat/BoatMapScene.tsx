@@ -1,88 +1,11 @@
-import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import React, { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { PanResponder, View, type GestureResponderEvent } from 'react-native';
-import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
+import { Canvas } from './fiber';
+import { MapCamera,Vessel } from './BoatContents';
 import * as THREE from 'three';
-import { shipDecks, type Cabin, type ShipDeckId } from '@corsica/shared';
-import { anchorView, angleDelta, clamp, deckHeight, mapCenterY, mapScale, maxZoom, minZoom, pointOnDeck, type BoatView, type MapViewport, type SceneMotion } from './boat-view';
-import { createVesselModel, disposeVesselModel } from './vessel-model';
-import { CabinLabels, DeckCabins } from './CabinMeshes';
-import { PoiMarkers } from './PoiMarkers';
-import { shipPois } from './ship-pois';
-
-type Props = {
-  deckId: ShipDeckId; cabins: Cabin[]; occupied: string[]; selected: string[];
-  compatible: string[]; view: BoatView; onView: (view: BoatView) => void;
-  onSelect: (id: string) => void; dark: boolean; exploded: boolean;
-  selectedPoi: string | null; onSelectPoi: (id: string) => void;
-  padding: { top: number; bottom: number }; reduceMotion: boolean;
-};
-
-function MapCamera({ motion, viewport, height, labelsRef, dark, reduceMotion }: {
-  motion: RefObject<SceneMotion>; viewport: RefObject<MapViewport>; height: number;
-  labelsRef: RefObject<THREE.Group | null>; dark: boolean; reduceMotion: boolean;
-}) {
-  const { camera, gl, size, invalidate } = useThree();
-  const focalHeight = useRef(height);
-  const vectors = useMemo(() => ({ target: new THREE.Vector3(), up: new THREE.Vector3() }), []);
-  useLayoutEffect(() => {
-    viewport.current.width = size.width; viewport.current.height = size.height;
-    motion.current.requestFrame = invalidate;
-    gl.setClearColor(dark ? '#12232D' : '#E4EEF1', 1);
-    invalidate();
-    return () => { motion.current.requestFrame = undefined; };
-  }, [motion, viewport, size, gl, dark, invalidate]);
-  useLayoutEffect(() => { invalidate(); }, [height, reduceMotion, invalidate]);
-  useFrame((_, delta) => {
-    const state = motion.current; const display = state.display; const target = state.view;
-    const blend = state.moving || reduceMotion ? 1 : 1 - Math.exp(-Math.min(delta, 1 / 30) * 18);
-    display.yaw += angleDelta(target.yaw - display.yaw) * blend;
-    for (const key of ['tilt','zoom','panX','panZ'] as const) display[key] += (target[key] - display[key]) * blend;
-    focalHeight.current += (height - focalHeight.current) * blend;
-    const difference = Math.abs(angleDelta(target.yaw - display.yaw)) + Math.abs(target.tilt - display.tilt) + Math.abs(target.zoom - display.zoom) + Math.abs(target.panX - display.panX) + Math.abs(target.panZ - display.panZ) + Math.abs(height - focalHeight.current);
-    const animating = difference > .0005;
-    if (!animating) { Object.assign(display, target); focalHeight.current = height; }
-    const ortho = camera as THREE.OrthographicCamera;
-    const scale = mapScale(viewport.current) * display.zoom;
-    if (ortho.zoom !== scale) { ortho.zoom = scale; ortho.updateProjectionMatrix(); }
-    const horizontal = Math.cos(display.tilt) * 42;
-    vectors.target.set(display.panX, focalHeight.current, display.panZ);
-    ortho.position.set(display.panX + Math.sin(display.yaw) * horizontal, focalHeight.current + Math.sin(display.tilt) * 42, display.panZ + Math.cos(display.yaw) * horizontal);
-    ortho.lookAt(vectors.target);
-    // Keep the useful map area between the floating controls and bottom sheet.
-    vectors.up.set(0,1,0).applyQuaternion(ortho.quaternion);
-    const offset = (mapCenterY(viewport.current) - size.height / 2) / scale;
-    ortho.position.addScaledVector(vectors.up, offset);
-    vectors.target.addScaledVector(vectors.up, offset);
-    ortho.lookAt(vectors.target); ortho.updateMatrixWorld();
-    if (labelsRef.current) labelsRef.current.visible = !state.moving && !animating && display.zoom >= 1.8;
-    if (animating) invalidate();
-  });
-  return null;
-}
-
-type VesselProps = Pick<Props, 'deckId' | 'cabins' | 'occupied' | 'selected' | 'compatible' | 'onSelect' | 'exploded' | 'dark' | 'selectedPoi' | 'onSelectPoi'> & {
-  labelsRef: RefObject<THREE.Group | null>; motion: RefObject<SceneMotion>;
-};
-const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected, compatible, onSelect, exploded, dark, selectedPoi, onSelectPoi, labelsRef, motion }: VesselProps) {
-  const level = shipDecks.find(deck => deck.id === deckId)!.level;
-  const model = useMemo(() => createVesselModel(deckId, exploded, dark), [deckId, exploded, dark]);
-  useEffect(() => () => disposeVesselModel(model), [model]);
-  const occupiedSet = useMemo(() => new Set(occupied), [occupied]);
-  const selectedSet = useMemo(() => new Set(selected), [selected]);
-  const compatibleSet = useMemo(() => new Set(compatible), [compatible]);
-  const byDeck = useMemo(() => [4,5,6].map(deck => ({ deck, cabins: cabins.filter(cabin => cabin.deck === deck) })), [cabins]);
-  const pois = useMemo(() => shipPois.filter(poi => poi.deck === deckId), [deckId]);
-  const activeY = deckHeight(level, level, exploded);
-  return <group>
-    <primitive object={model} dispose={null} />
-    {byDeck.map(item => (String(item.deck) === deckId || exploded) && <group key={item.deck} position={[0,deckHeight(item.deck,level,exploded),0]}>
-      <DeckCabins cabins={item.cabins} y={.1} occupied={occupiedSet} selected={selectedSet} compatible={compatibleSet} onSelect={onSelect} ghost={String(item.deck) !== deckId} />
-      {String(item.deck) === deckId && <group ref={labelsRef}><CabinLabels cabins={item.cabins} y={.56} /></group>}
-    </group>)}
-    <PoiMarkers pois={pois} y={activeY} selected={selectedPoi} motion={motion} onSelect={onSelectPoi} />
-  </group>;
-});
-
+import { shipDecks } from '@corsica/shared';
+import { anchorView, angleDelta, clamp, deckHeight, maxZoom, minZoom, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
+type Props = import('./scene-types').BoatSceneProps;
 function touchSample(event: GestureResponderEvent) {
   // Identifier order remains stable when a second finger lands or leaves.
   const touches = [...event.nativeEvent.touches].sort((a,b) => a.identifier - b.identifier).slice(0,2);
@@ -101,11 +24,12 @@ export const BoatScene = memo(function BoatScene(props: Props) {
   const labelsRef = useRef<THREE.Group>(null);
   const viewport = useRef<MapViewport>({ width: 390, height: 844, ...props.padding });
   viewport.current.top = props.padding.top; viewport.current.bottom = props.padding.bottom;
-  const motion = useRef<SceneMotion>({ view: { ...props.view }, display: { ...props.view }, moving: false, blockTapUntil: 0 });
+  viewport.current.fitBottom = props.padding.fitBottom;
+  const motion = useRef<SceneMotion>({ view: normalizeBoatView(props.view), display: normalizeBoatView(props.view), moving: false, blockTapUntil: 0 });
   const gesture = useRef({ signature: '', distance: 0, angle: 0, view: props.view, anchor: { x: 0, z: 0 } });
   useLayoutEffect(() => {
-    motion.current.view = { ...props.view }; motion.current.requestFrame?.();
-  }, [props.view, props.deckId, props.exploded, props.padding.top, props.padding.bottom]);
+    motion.current.view = normalizeBoatView(props.view); motion.current.requestFrame?.();
+  }, [props.view, props.deckId, props.exploded, props.padding.top, props.padding.bottom,props.padding.fitBottom]);
   const selectCabin = useMemo(() => (id: string) => {
     if (!motion.current.moving && Date.now() >= motion.current.blockTapUntil) live.current.onSelect(id);
   }, []);

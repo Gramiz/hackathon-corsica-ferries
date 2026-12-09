@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker from '../../components/DateField';
 import { router } from 'expo-router';
 import { formatDate, localDate, passengerLabel, ports, vehicleLabels, type VehicleType } from '@corsica/shared';
 import { useReservation } from '../../lib/reservation-context';
@@ -28,7 +28,7 @@ export default function SearchScreen() {
   }
   const titles: Record<Exclude<Editor, null>, string> = { departure: 'Votre port de départ', arrival: 'Votre destination', date: 'Quand partez-vous ?', people: 'Qui voyage ?', vehicle: 'Votre véhicule', access: 'Vos besoins à bord' };
   return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={['top', 'left', 'right']}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 36 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 36,maxWidth: 760,width: '100%',alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="ferry" size={27} color={c.primary} /><Text style={{ color: c.ink, fontSize: 20, fontWeight: '700' }}>Corsica Ferries</Text></View><View style={{ backgroundColor: c.accent, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 }}><Text style={{ color: c.onAccent, fontSize: 12, fontWeight: '700' }}>DÉMO</Text></View></View>
       <View style={{ gap: 8 }}><Text accessibilityRole="header" style={{ color: c.ink, fontSize: 36, lineHeight: 41, fontWeight: '700', letterSpacing: -1 }}>Votre prochaine{ '\n' }traversée.</Text><Body muted>Le voyage commence par une cabine à vous.</Body></View>
       <View style={{ backgroundColor: c.surface, paddingHorizontal: 18, borderRadius: 20 }}>
@@ -42,7 +42,7 @@ export default function SearchScreen() {
       </View>
       {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 15 }}>{error}</Text>}
       <Action title="Voir les traversées" onPress={go} />
-      <Pressable onPress={() => router.navigate('/trip')} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}><Text style={{ color: c.primary, fontWeight: '600', fontSize: 16 }}>J’ai déjà une réservation</Text></Pressable>
+      <Pressable onPress={() => router.navigate(Platform.OS==='web' ? '/integration-demo' : '/trip')} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}><Text style={{ color: c.primary, fontWeight: '600', fontSize: 16 }}>J’ai déjà une réservation</Text></Pressable>
       <Text style={{ color: c.secondary, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>Traversées, tarifs et équipements fictifs.{ '\n' }La démo propose un aller simple sur le Mega Regina.</Text>
     </ScrollView>
     <Panel title={editor ? titles[editor] : ''} visible={!!editor} onClose={() => setEditor(null)} footer={<Action title="Terminé" onPress={() => { if (editor === 'date') updateSearch({ date: localDate(date) }); setEditor(null); }} />}>

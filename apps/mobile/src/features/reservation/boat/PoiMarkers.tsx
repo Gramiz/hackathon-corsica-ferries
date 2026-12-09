@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber/native';
+import { useFrame, useThree, type ThreeEvent } from './fiber';
 import * as THREE from 'three';
 import type { RefObject } from 'react';
 import { flatText } from './flat-text';

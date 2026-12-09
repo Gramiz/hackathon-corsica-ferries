@@ -1,16 +1,20 @@
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
+import cors from '@fastify/cors';
 import { registerAccounts } from './accounts';
+import { bookingBodySchema, selectionBodySchema } from './reservation-schema';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { WebSocket } from 'ws';
-import { cabins, resolveJourney, type JourneySearch, type BoatState, type ChangeEvent, type DemoSession, type Role } from '@corsica/shared';
+import { cabins, resolveJourney, createSelectionResult, selectionIssue, type JourneySearch, type BoatState, type ChangeEvent, type DemoSession, type Role } from '@corsica/shared';
 
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 type Session = { role: Role; group_id: string };
 const sailingFor = (request: { headers: Record<string, unknown> }) => typeof request.headers['x-sailing-id'] === 'string' ? request.headers['x-sailing-id'] as string : 'legacy';
 export async function buildApp(pool: Pool, options: { demoMode: boolean; logger?: boolean }) {
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 16_384 });
+  const allowedOrigins=(process.env.CORS_ORIGINS ?? 'http://localhost:8081,http://127.0.0.1:8081').split(',').map(origin => origin.trim()).filter(Boolean);
+  await app.register(cors,{ origin: allowedOrigins,methods: ['GET','POST','PATCH','OPTIONS'],allowedHeaders: ['Content-Type','Authorization','x-sailing-id'] });
   await app.register(websocket);
   registerAccounts(app, pool, options.demoMode);
   const clients = new Set<WebSocket>();
@@ -58,20 +62,25 @@ export async function buildApp(pool: Pool, options: { demoMode: boolean; logger?
       bookings: bookingRows.rows, requests: requestRows.rows, incidents: incidentRows.rows,
     };
   });
+  app.post<{ Body: { reservationId: string; cabinIds: string[]; journey: { sailingId: string; search: JourneySearch } } }>('/selection/validate', {
+    schema: { body: selectionBodySchema },
+  }, async (request,reply) => {
+    if (!options.demoMode) return reply.code(404).send({ message: 'Parcours d’intégration de démonstration désactivé.' });
+    const session = await authorize(request,reply); if (!session) return;
+    if (session.role!=='passenger') return reply.code(403).send({ message: 'Utilisez le parcours passager pour choisir des cabines.' });
+    const journey = resolveJourney(request.body.journey.search,request.body.journey.sailingId);
+    if (!journey) return reply.code(400).send({ message: 'Cette traversée de démonstration est inconnue.' });
+    const issue = selectionIssue(journey,request.body.cabinIds);
+    if (issue) return reply.code(400).send({ message: issue });
+    const { rows } = await pool.query<{ id: string; price_cents: number }>(
+      'SELECT c.id,c.price_cents FROM cabins c WHERE c.id = ANY($1::text[]) AND NOT c.occupied AND NOT EXISTS (SELECT 1 FROM booking_cabins b WHERE b.cabin_id = c.id AND b.sailing_id = $2) ORDER BY c.id',
+      [request.body.cabinIds,journey.sailing.id]);
+    if (rows.length!==request.body.cabinIds.length) return reply.code(409).send({ message: 'Une cabine vient d’être réservée. Actualisez votre sélection.' });
+    const chosen = rows.map(row => ({ ...cabins.find(cabin => cabin.id===row.id)!,priceCents: row.price_cents }));
+    return createSelectionResult({ version: 1,reservationId: request.body.reservationId,journey },chosen);
+  });
   app.post<{ Body: { cabinIds: string[]; journey?: { sailingId: string; search: JourneySearch } } }>('/bookings', {
-    schema: { body: { type: 'object', additionalProperties: false, required: ['cabinIds'], properties: {
-      cabinIds: { type: 'array', minItems: 0, maxItems: 4, uniqueItems: true, items: { type: 'string', pattern: '^[456][0-9]{3}$' } },
-      journey: { type: 'object', additionalProperties: false, required: ['sailingId', 'search'], properties: {
-        sailingId: { type: 'string', maxLength: 160 },
-        search: { type: 'object', additionalProperties: false, required: ['departure','arrival','date','adults','children','babies','pets','vehicle','vehicleLength','vehicleHeight','wantsCabin','accessible'], properties: {
-          departure: { enum: ['Toulon','Nice','Bastia','Ajaccio','L’Île-Rousse'] }, arrival: { enum: ['Toulon','Nice','Bastia','Ajaccio','L’Île-Rousse'] },
-          date: { type: 'string', pattern: '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' },
-          adults: { type: 'integer', minimum: 1, maximum: 9 }, children: { type: 'integer', minimum: 0, maximum: 8 }, babies: { type: 'integer', minimum: 0, maximum: 8 }, pets: { type: 'integer', minimum: 0, maximum: 4 },
-          vehicle: { enum: ['none','car','motorcycle','van','bicycle'] }, vehicleLength: { type: 'string', maxLength: 80 }, vehicleHeight: { type: 'string', maxLength: 80 },
-          wantsCabin: { type: 'boolean' }, accessible: { type: 'boolean' },
-        } },
-      } },
-    } } },
+    schema: { body: bookingBodySchema },
   }, async (request, reply) => {
     const session = await authorize(request, reply); if (!session) return;
     if (session.role !== 'passenger') return reply.code(403).send({ message: 'Utilisez le parcours passager pour réserver.' });
@@ -81,12 +90,10 @@ export async function buildApp(pool: Pool, options: { demoMode: boolean; logger?
     if (!journey && !ids.length) return reply.code(400).send({ message: 'Choisissez au moins une cabine.' });
     const sailingId = journey?.sailing.id ?? sailingFor(request);
     if (journey) {
-      const count = journey.search.adults + journey.search.children + journey.search.babies;
-      const chosen = cabins.filter(c => ids.includes(c.id));
-      if (count > 9 || (journey.search.wantsCabin && (chosen.reduce((n, c) => n + c.capacity, 0) < count || (journey.search.accessible && !chosen.some(c => c.accessible)))) || (!journey.search.wantsCabin && ids.length)) {
-        return reply.code(400).send({ message: 'Les cabines choisies ne correspondent pas aux voyageurs ou aux besoins demandés.' });
-      }
+      const issue = selectionIssue(journey,ids);
+      if (issue) return reply.code(400).send({ message: issue });
     }
+
     const client = await pool.connect();
     let result;
     try {
