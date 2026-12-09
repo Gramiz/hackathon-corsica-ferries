@@ -1,0 +1,11 @@
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS sailing_id text NOT NULL DEFAULT 'legacy';
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS journey jsonb;
+ALTER TABLE booking_cabins ADD COLUMN IF NOT EXISTS sailing_id text NOT NULL DEFAULT 'legacy';
+ALTER TABLE opening_requests ADD COLUMN IF NOT EXISTS sailing_id text NOT NULL DEFAULT 'legacy';
+ALTER TABLE opening_requests DROP CONSTRAINT IF EXISTS opening_requests_cabin_id_fkey;
+ALTER TABLE opening_requests DROP CONSTRAINT IF EXISTS opening_requests_cabin_id_key;
+ALTER TABLE booking_cabins DROP CONSTRAINT IF EXISTS booking_cabins_pkey;
+ALTER TABLE booking_cabins ADD PRIMARY KEY (cabin_id, sailing_id);
+ALTER TABLE opening_requests ADD CONSTRAINT opening_requests_cabin_trip_key UNIQUE (cabin_id, sailing_id);
+ALTER TABLE opening_requests ADD CONSTRAINT opening_requests_cabin_trip_fkey FOREIGN KEY (cabin_id, sailing_id) REFERENCES booking_cabins(cabin_id, sailing_id);
+CREATE INDEX IF NOT EXISTS bookings_group_created ON bookings(group_id, created_at DESC);

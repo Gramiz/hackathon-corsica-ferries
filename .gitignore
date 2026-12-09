@@ -1,0 +1,44 @@
+# Dépendances et fichiers générés JavaScript / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+coverage/
+*.tsbuildinfo
+*.log
+metro-health-check*
+
+# Configuration locale et identifiants de signature
+.env
+.env.*
+!.env.example
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+
+# Projets natifs générés par Expo Prebuild
+/apps/mobile/ios/
+/apps/mobile/android/
+
+# Builds exportés et symboles de débogage
+*.ipa
+*.apk
+*.aab
+*.xcarchive/
+*.dSYM/
+*.dSYM.zip
+
+# Fichiers temporaires du poste et des outils
+.DS_Store
+*.swp
+*.swo
+*~
+.playwright-mcp/
+.impeccable/review/
+.impeccable/questions/
+tmp/

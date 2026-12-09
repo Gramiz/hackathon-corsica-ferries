@@ -1,0 +1,28 @@
+import React from 'react';
+import { Platform, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { SymbolView } from 'expo-symbols';
+
+const icons = {
+  arrow: ['arrow.right', 'arrow-forward'], back: ['chevron.left', 'chevron-back'],
+  chevron: ['chevron.right', 'chevron-forward'], down: ['chevron.down', 'chevron-down'], up: ['chevron.up', 'chevron-up'],
+  swap: ['arrow.up.arrow.down', 'swap-vertical'], calendar: ['calendar', 'calendar-outline'],
+  people: ['person.2', 'people-outline'], person: ['person.crop.circle', 'person-circle-outline'],
+  car: ['car.side', 'car-outline'], ferry: ['ferry', 'boat-outline'],
+  bed: ['bed.double', 'bed-outline'], access: ['figure.roll', 'accessibility-outline'],
+  close: ['xmark', 'close'], check: ['checkmark', 'checkmark'], plus: ['plus', 'add'], minus: ['minus', 'remove'],
+  layers: ['square.3.layers.3d', 'layers-outline'], list: ['list.bullet', 'list-outline'],
+  reset: ['arrow.counterclockwise', 'refresh-outline'], filter: ['slider.horizontal.3', 'options-outline'],
+  window: ['sun.max', 'sunny-outline'], info: ['info.circle', 'information-circle-outline'],
+  clock: ['clock', 'time-outline'], pin: ['mappin', 'location-outline'], shield: ['checkmark.shield', 'shield-checkmark-outline'],
+  mail: ['envelope', 'mail-outline'], lock: ['lock', 'lock-closed-outline'], ticket: ['ticket', 'ticket-outline'],
+  food: ['fork.knife', 'restaurant-outline'], lounge: ['cup.and.saucer', 'cafe-outline'],
+  exit: ['rectangle.portrait.and.arrow.right', 'exit-outline'], compass: ['location.north', 'compass-outline'],
+} as const;
+export type IconName = keyof typeof icons;
+export function Icon({ name, size = 22, color = '#252B6A' }: { name: IconName; size?: number; color?: string }) {
+  const [sf, android] = icons[name];
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    {Platform.OS === 'ios' ? <SymbolView name={sf} tintColor={color} size={size} style={{ width: size, height: size }} /> : <Ionicons name={android} size={size} color={color} />}
+  </View>;
+}

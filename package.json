@@ -1,0 +1,26 @@
+{
+  "name": "corsica-cabines",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "postinstall": "node scripts/patch-expo-launcher.mjs",
+    "dev:mobile": "npm run start --workspace @corsica/mobile",
+    "dev:mobile:clear": "npm run start --workspace @corsica/mobile -- --clear",
+    "dev:api": "npm run dev --workspace @corsica/api",
+    "ios": "npm run ios --workspace @corsica/mobile",
+    "android": "npm run android --workspace @corsica/mobile",
+    "db:up": "docker compose up -d db --wait",
+    "db:migrate": "npm run db:migrate --workspace @corsica/api",
+    "db:seed": "npm run db:seed --workspace @corsica/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:integration": "npm run test:integration --workspace @corsica/api"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "~6.0.3"
+  }
+}
