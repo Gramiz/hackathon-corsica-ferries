@@ -5,10 +5,9 @@ import { poiCategories, shipPois } from '@corsica/shared';
 import { Page, Body, Section, Title } from '../../components/ui';
 import { Icon } from '../../components/Icon';
 import { useColors } from '../../theme';
-import { useNativeMap } from '../../lib/native-map-context';
 
 export default function ServicesScreen() {
-  const c = useColors(); const map = useNativeMap(); const [query, setQuery] = useState('');
+  const c = useColors(); const [query, setQuery] = useState('');
   const categories = poiCategories.filter(category => !['access', 'exit'].includes(category.id));
   const places = shipPois.filter(poi => !['access', 'exit'].includes(poi.category) && poi.label.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr')));
   return <Page>
@@ -21,7 +20,6 @@ export default function ServicesScreen() {
           <Icon name={poi.category === 'food' ? 'food' : poi.category === 'lounge' ? 'lounge' : poi.category === 'pets' ? 'pets' : 'info'} color={c.primary} />
           <View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.ink, fontSize: 17, fontWeight: '600' }}>{poi.label}</Text><Text style={{ color: c.secondary, fontSize: 15 }}>Pont {poi.deck}</Text></View><Icon name="chevron" color={c.secondary} size={16} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Me guider vers ${poi.label}`} onPress={() => { map.chooseTarget({ kind: 'poi', id: poi.id }); router.navigate('/'); }} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 8 }}><Text style={{ color: c.primary, fontSize: 17, fontWeight: '600' }}>M’y rendre</Text></Pressable>
       </View>)}</View></Section>;
     })}
     {!places.length && <Body muted>Aucun service trouvé. Essayez un autre nom.</Body>}

@@ -8,6 +8,6 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --import tsx --test src/navigation/navigation.test.ts src/cabin-groups.test.ts src/selection-contract.test.ts src/plan-import.test.ts src/cabin-neighbours.test.ts src/cabin-types.test.ts src/wayfinding.test.ts src/pedestrian-tracker.test.ts"
+    "test": "node --import tsx --test src/navigation/navigation.test.ts src/cabin-groups.test.ts src/selection-contract.test.ts src/plan-import.test.ts src/cabin-neighbours.test.ts src/cabin-types.test.ts src/wayfinding.test.ts src/pedestrian-tracker.test.ts src/boarding-pass.test.ts"
   }
 }

@@ -12,6 +12,7 @@ function useMapState() {
   const [target, setTarget] = useState<GuideTarget | null>(null);
   const [deck, setDeck] = useState<ShipDeckId>('7');
   const [display, setDisplay] = useState<'3d' | '2d'>('3d');
+  const [navigation, setNavigation] = useState<'hidden' | 'compact' | 'expanded'>('hidden');
   const [sceneStatus, setSceneStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [stepFree, setStepFree] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
@@ -27,7 +28,7 @@ function useMapState() {
   }, []);
   useEffect(() => {
     if (previousRef.current === ref) return;
-    previousRef.current = ref; setFrom(null); setTarget(null); setTracker(initialTracker()); setStepFree(false);
+    previousRef.current = ref; setFrom(null); setTarget(null); setTracker(initialTracker()); setStepFree(false); setNavigation('hidden');
   }, [ref]);
   useEffect(() => { if (view?.reservation.accessible) setStepFree(true); }, [view?.reservation.accessible]);
   const blocked = useMemo(() => state?.incidents.filter(i => i.active).map(i => i.edgeId) ?? [], [state?.incidents]);
@@ -48,7 +49,9 @@ function useMapState() {
     if (current) setDeck(shipDecks.find(d => d.level === current.level)?.id ?? '7');
   }, [current?.level, tracker.step, key]);
   const chooseFrom = useCallback((value: GuideEndpoint) => { setFrom(value); setDeck(value.deck); }, []);
-  const chooseTarget = useCallback((value: GuideTarget) => { setTarget(value); const point = resolveTarget(value); if (point) setDeck(point.deck); }, []);
+  // Selecting a destination prepares navigation; only the declared position or
+  // the current route step changes the displayed deck.
+  const chooseTarget = useCallback((value: GuideTarget) => { setTarget(value); setNavigation('expanded'); }, []);
   const scan = useCallback((value: ScanResult) => {
     if (value.kind === 'unknown') return false;
     chooseFrom(value.kind === 'anchor' ? anchorEndpoint(value.anchor) : spotEndpoint(value.spot));
@@ -62,9 +65,9 @@ function useMapState() {
   };
   const failScene = useCallback(() => { setSceneStatus('failed'); setDisplay('2d'); }, []);
   const readyScene = useCallback(() => setSceneStatus('ready'), []);
-  return { from, target, end, chooseFrom, chooseTarget, scan, deck, setDeck, display, setDisplay, sceneStatus, failScene, readyScene,
+  return { from, target, end, chooseFrom, chooseTarget, scan, deck, setDeck, display, setDisplay, navigation, setNavigation, sceneStatus, failScene, readyScene,
     stepFree, setStepFree, reduceMotion, route, computing, routeError, samePlace, tracker, current, nextStep,
-    blocked, clearRoute: () => { setTarget(null); setTracker(initialTracker()); } };
+    blocked, clearRoute: () => { setTarget(null); setTracker(initialTracker()); setNavigation('expanded'); } };
 }
 type MapState = ReturnType<typeof useMapState>;
 const Context = createContext<MapState | null>(null);
