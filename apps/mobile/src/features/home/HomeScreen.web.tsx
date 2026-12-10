@@ -4,6 +4,7 @@ import { cabins as catalog, firstNameOf, maxGroupMembers, type RecordedCabin, ty
 import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
+import { VehicleCard } from '../parking/VehicleCard.web';
 import './home.css';
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
@@ -46,6 +47,7 @@ export default function HomeScreen() {
       <BoardingPass view={view} />
       <div className="home-side">
         <CabinCard view={view} />
+        <VehicleCard view={view} />
         <GroupCard view={view} />
       </div>
     </div>}

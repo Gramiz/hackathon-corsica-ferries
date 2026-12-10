@@ -25,6 +25,8 @@ Les appels utilisent la session passager de démonstration (`POST /demo/sessions
 | `POST /groups/join` | `{ "code": "mer 1234", "ref": "…" }` → rejoint (même traversée, 4 billets au plus) |
 | `POST /groups/:id/leave` | `{ "ref": "…" }` → quitte ; le capitaine dissout le groupe |
 | `GET /groups/:id` | Membres du groupe |
+| `PUT /reservations/:ref/parking` | `{ "spotId": "3-B-12" }` (saisie souple : `3 b 12`) → enregistre ou remplace la place du véhicule et renvoie le billet (`parking: { spotId, savedAt }`). 404 billet inconnu, 422 billet sans véhicule, 400 place inconnue, 409 place déjà prise sur la traversée |
+| `DELETE /reservations/:ref/parking` | Efface la place enregistrée |
 | `POST /demo/reset` | Remet les données de démonstration à zéro |
 | `GET /vessels/mega-regina/plan` | Ponts, cabines, lieux, nœuds et liaisons ; source et statut illustratif explicites |
 | `POST /vessels/mega-regina/routes` | Reçoit `{ "from": "5-corridor-1", "to": "poi-palace", "stepFree": true }`, applique les incidents actifs et renvoie le trajet simulé |
@@ -65,6 +67,13 @@ Ce pont est préparé dans le code ; il n’a pas été exécuté dans la WebVie
 
 ## Guidage et repères
 
-`/guidance?from=5-corridor-1&place=palace` identifie un départ fixe et une destination service. `?cabin=6101` identifie une cabine. Un lien de repère peut être encodé en QR par l’hôte ; aucun scanner caméra ni suivi automatique n’est implémenté. Le choix manuel reste disponible.
+Adresses encodées dans les QR codes (une adresse web : l’appareil photo du téléphone suffit) :
 
-Le graphe distingue marches et liaisons sans escalier. Les itinéraires d’évacuation sont exclus. Les positions, la zone chien de démonstration et les liaisons ajoutées aux ponts de services sont fictives. Les équipements d’accessibilité réels devront être vérifiés. La compatibilité avec une clé mobile reste inconnue (`phoneKey: null`) ; aucune ouverture Salto n’est annoncée.
+| QR code | Adresse | Effet |
+| --- | --- | --- |
+| Palier (30 repères `R-<pont>-AV/ES/AR`) | `/guidance?depart=R-5-AV` | Place « Vous êtes ici » sur ce palier ; destination : première cabine du billet |
+| Place de parking (`3-B-12`) | `/parking?place=3-B-12` | Propose d’enregistrer la place pour le véhicule du billet |
+
+Autres paramètres de `/guidance` : `cabin=5212`, `place=<id de service>`, `vers=vehicule` (place enregistrée). `from=<nœud>` reste accepté. `/reperes/imprimer` produit la feuille de QR codes avec l’origine du site courant.
+
+Côté web, le guidage calcule un tracé à pied dans les couloirs (`walkRoute`, `ship-walk.ts`) : murs, cabines et cages respectés, changement de pont uniquement par les vrais escaliers et ascenseurs, temps estimé. L’API `/routes` garde l’ancien graphe schématique (application native). Le graphe distingue marches et liaisons sans escalier ; les garages 2, 3 et 3C y sont reliés par l’escalier central et les deux ascenseurs. Les itinéraires d’évacuation sont exclus. Le suivi des pas (accéléromètre, gyroscope) tourne entièrement dans le navigateur ; aucune mesure n’est envoyée. La caméra et les capteurs exigent HTTPS. Les positions des repères, la numérotation des places, la zone chien de démonstration et les liaisons des ponts de services sont fictives. Les équipements d’accessibilité réels devront être vérifiés. La compatibilité avec une clé mobile reste inconnue (`phoneKey: null`) ; aucune ouverture Salto n’est annoncée.

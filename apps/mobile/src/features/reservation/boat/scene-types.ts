@@ -1,5 +1,6 @@
 import type { Cabin,ShipDeckId } from '@corsica/shared';
 import type { BoatView } from './boat-view';
+import type { GuideOverlayData } from './GuideOverlay';
 export type BoatSceneProps = {
   deckId: ShipDeckId; cabins: Cabin[]; occupied: string[]; selected: string[];
   compatible: string[]; view: BoatView; onView: (view: BoatView) => void;
@@ -9,6 +10,8 @@ export type BoatSceneProps = {
   relatives?: Record<string, string>;
   /** Cabines libres voisines proposées, en surbrillance pulsée. */
   highlight?: string[];
+  /** Guidage : trajet, position et destination sur le pont affiché, places des garages. */
+  guide?: GuideOverlayData | null;
   /** Clic directement sur un pont dans la 3D. */
   onSelectDeck?: (deckId: ShipDeckId) => void;
   padding: { top: number; bottom: number; fitBottom: number; left?: number; right?: number; spanX?: number; spanY?: number }; reduceMotion: boolean;
