@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Check-in · démonstration d’intégration</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101A3A;color:#F4F6FC}*{box-sizing:border-box}body{margin:0}header,section{padding:20px max(16px,calc((100vw - 1300px)/2))}header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#1C2850}h1{font-size:24px;margin:0}p{color:#BCC7DF;line-height:1.6}a{color:#FFED00}button,select{font:inherit;min-height:48px;padding:12px 18px;border-radius:12px;border:1px solid #536287;background:#1C2850;color:#F4F6FC}button{background:#FFED00;color:#252B6A;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #FFED00;outline-offset:3px}.controls{display:flex;gap:12px;flex-wrap:wrap}iframe{display:block;width:100%;height:850px;height:max(750px,90dvh);border:0}#result{font-size:22px;font-weight:700;color:#FFED00}#module[hidden]{display:none}
+</style></head><body>
+<header><h1>Check-in · dossier existant</h1><a href="/">Revenir à l’application</a></header>
+<section><p>Cette page simule le site de réservation qui ouvre notre module. Les dossiers, les prix et les disponibilités sont fictifs.</p>
+<div class="controls"><select id="reservation" aria-label="Dossier de démonstration"><option value="DEMO-FAMILLE-001">Famille · 6 voyageurs · 2 cabines</option><option value="DEMO-DUO-001">Duo · 2 voyageurs · 1 cabine</option><option value="DEMO-PMR-001">Accès adapté · 1 cabine</option></select><button id="open">Choisir mes cabines</button></div><p id="status" role="status">Le moteur hôte conserve la réservation. Le module renvoie uniquement une sélection.</p><p id="result" aria-live="polite"></p><a id="guidance" href="/guidance" hidden>Se repérer à bord</a></section>
+<iframe id="module" title="Choisir les cabines sur le navire" hidden></iframe>
+<script>
+const frame=document.getElementById('module'),status=document.getElementById('status'),result=document.getElementById('result'),button=document.getElementById('open');
+let requestId='',reservationId='',opened=false;
+function send(){frame.contentWindow.postMessage({type:'corsica.selection.open',version:1,requestId,reservationId},location.origin)}
+button.onclick=()=>{requestId=crypto.randomUUID();reservationId=document.getElementById('reservation').value;result.textContent='';status.textContent='Ouverture du module…';opened=false;button.disabled=true;frame.hidden=false;frame.src='/embed?hostOrigin='+encodeURIComponent(location.origin)};
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.version!==1)return;
+ const data=event.data;
+ if(data.type==='corsica.selection.ready'){send();return}
+ if(data.requestId!==requestId)return;
+ if(data.type==='corsica.selection.opened'){opened=true;status.textContent='Dossier ouvert · choisissez exactement '+data.requiredCabinCount+' cabine(s).';button.disabled=false}
+ if(data.type==='corsica.selection.completed'&&opened&&data.result?.reservationId===reservationId){result.textContent='Numéros reçus : '+data.result.cabinIds.join(' · ');status.textContent='Sélection reçue par la page hôte. Attribution définitive à traiter par le moteur de réservation.';frame.hidden=true;button.disabled=false;document.getElementById('guidance').href='/guidance?cabin='+encodeURIComponent(data.result.cabinIds[0]);document.getElementById('guidance').hidden=false}
+ if(data.type==='corsica.selection.cancelled'){status.textContent='Choix annulé. Votre réservation reste disponible.';frame.hidden=true;button.disabled=false}
+ if(data.type==='corsica.selection.error'){status.textContent=data.message;button.disabled=false}
+});
+frame.onerror=()=>{status.textContent='Le module n’a pas pu être chargé. Réessayez.';button.disabled=false};
+</script></body></html>

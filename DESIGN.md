@@ -236,7 +236,9 @@ Conserver glisser pour déplacer, molette autour du pointeur pour zoomer, clic d
 
 Les données décrivent navire, ponts, contours, cabines, lieux et graphe des passages ; la scène les lit. Préserver la correspondance entre identifiant de cabine, réservation et nœud de porte. Distinguer données fictives et informations confirmées, et conserver leurs sources.
 
-La validation est une démonstration : elle ne bloque pas une cabine et ne remplace pas une confirmation commerciale. Le guidage part d’un repère choisi manuellement ; localisation automatique et QR codes sont reportés. Un trajet calculé sur le graphe provisoire n’est ni un guidage de sécurité ni un itinéraire d’évacuation validé. Conserver une alternative sans escalier et une demande d’assistance si aucun trajet compatible n’existe.
+Dans le parcours de check-in, le nombre exact de cabines et les disponibilités viennent du dossier fourni par l’API ; conserver ce quota visible sur mobile et dans les propositions. L’interface ne propose aucun paiement ni changement du nombre réservé. Le détail du contrat est dans [docs/INTEGRATION.md](docs/INTEGRATION.md).
+
+La validation est une démonstration : elle ne bloque pas une cabine et ne remplace pas une confirmation commerciale. Le guidage part d’un repère choisi manuellement ou identifié par un lien fixe ; le scanner QR et la localisation automatique restent reportés. Un trajet calculé sur le graphe provisoire n’est ni un guidage de sécurité ni un itinéraire d’évacuation validé. Conserver une alternative sans escalier et une demande d’assistance si aucun trajet compatible n’existe.
 
 ## Do's and Don'ts
 
@@ -253,6 +255,6 @@ La validation est une démonstration : elle ne bloque pas une cabine et ne rempl
 - Don’t déduire d’un plan seul une capacité, un équipement, un tarif, une accessibilité ou un passage autorisé.
 - Don’t transformer la maquette de concept en image de fond du bateau : le navire du produit reste interactif.
 - Don’t annoncer une réservation commerciale, un paiement, un billet officiel ou un itinéraire de sécurité validé.
-- Don’t ajouter de localisation automatique ou de QR codes : le départ du guidage reste choisi manuellement.
+- Don’t présenter un lien de repère comme un suivi automatique : aucun scanner QR ni localisation continue n’est implémenté.
 - Don’t étendre cette refonte aux applications natives ni remplacer leurs conventions de plateforme.
 - Don’t annoncer une fluidité ou une accessibilité validée sur des appareils et technologies non testés.

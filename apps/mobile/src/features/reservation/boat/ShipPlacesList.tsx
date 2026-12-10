@@ -5,7 +5,7 @@ import { Icon, type IconName } from '../../../components/Icon';
 import { useColors } from '../../../theme';
 import { poiCategories, poiColor, shipPois, type PoiCategory } from './ship-pois';
 
-export const poiIcon: Record<PoiCategory, IconName> = { food: 'food', lounge: 'lounge', services: 'info', access: 'layers', exit: 'exit' };
+export const poiIcon: Record<PoiCategory, IconName> = { food: 'food', lounge: 'lounge', services: 'info', access: 'layers', exit: 'exit', pets: 'pets' };
 export function ShipPlacesList({ onChoose }: { onChoose: (id: string) => void }) {
   const c = useColors(); const [category, setCategory] = useState<PoiCategory>('food');
   const places = shipPois.filter(poi => poi.category === category);

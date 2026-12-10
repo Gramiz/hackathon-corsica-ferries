@@ -1,45 +1,33 @@
-# Navire interactif — état au 10 décembre 2026
+# État web — 10 décembre 2026
 
-Le sujet officiel demande une application web : choisir sa cabine lors de la réservation et se repérer à bord. Le web est désormais le livrable principal. Les projets iOS et Android restent dans le socle commun ; aucun simulateur n’est nécessaire pour développer le site.
+Le sujet officiel demande un module web pour choisir les numéros de cabines au check-in et s’orienter à bord. L’interface « Traversée de nuit » est conservée. Le moteur GWT/Java reste responsable des réservations et disponibilités ; l’usage mobile cible la WebView de l’application existante.
 
-## Refonte Traversée de nuit
+## Disponible
 
-La troisième maquette choisie par Mathieu est maintenant appliquée à l’écran web du bateau : palette nocturne, coque blanche et jaune, cabines ouvertes, éclairage léger, résumé à gauche et sélecteur de ponts à droite sur ordinateur. Sur téléphone, la sélection apparaît dans une fiche inférieure. Un repère jaune portant les identifiants sélectionnés relie la proposition au navire.
-
-La scène reste interactive et utilise les données de démonstration en attendant les plans officiels. Le fond marin est une texture générée dont la provenance figure dans `apps/mobile/public/images/SOURCES.md`. La revue visuelle et les limites sont consignées dans [design-qa.md](../design-qa.md).
-
-## Fonctionnel
-
-- Application responsive : navigation web, date au format navigateur, bateau plein écran, fiche latérale sur ordinateur et inférieure sur téléphone.
-- Rendu WebGL navigateur, isolé du rendu Expo GL natif, avec commandes souris, clavier et tactiles. Géométrie des cabines instanciée, texte fusionné et rendu à la demande.
-- Cabines : consulter la fiche puis ajouter/retirer explicitement, jusqu’à quatre cabines ; disponibilité, capacité et besoin d’au moins une cabine adaptée vérifiés.
-- Voyager ensemble : budget total des cabines, nombre de cabines, pont et hublots ; jusqu’à trois propositions sur un même pont. La proximité utilise le graphe des couloirs, puis les positions pour départager. Les trajets bloqués et les escaliers sont exclus lorsqu’un trajet adapté est demandé. Aucun optimum global ni distance réelle ne sont promis.
-- Restaurants, salons, services, accès et sorties consultables depuis « À bord ».
-- Démonstration d’intégration : contexte de réservation typé → choix sur le bateau → validation API → résultat retourné à la réservation. Le prix est recalculé côté serveur. La validation ne réserve ni ne bloque les cabines ; la confirmation ultérieure vérifie à nouveau la disponibilité.
-- Guidage : départ choisi manuellement, trajet sans escalier et prise en compte des incidents. La position du passager n’est pas suivie.
-- CORS configurable pour l’API navigateur, avec origines autorisées explicitement.
-
-## Parcours de présentation
-
-1. Accueil → « J’ai déjà une réservation » : exemple d’une famille de six voyageurs.
-2. « Choisir sur le bateau » → « Voyager ensemble » → deux cabines, budget 180 €.
-3. Comparer les propositions, choisir, consulter la fiche et continuer.
-4. Montrer le retour des identifiants et du total cabines dans la réservation en cours.
-5. Présenter le guidage depuis un repère choisi manuellement et le traitement d’un incident.
-
-Le scénario est une simulation d’intégration. Aucun système officiel Corsica Ferries, paiement ou billet réel n’est connecté.
+- Accueil sur un dossier existant : famille, duo ou besoin adapté. L’ancien parcours de vente fictive reste à `/search` comme banc de test.
+- API mock : contexte serveur, nombre exact de cabines, liste autorisée, durée de 30 minutes. Contrôles de quota, doublons, capacité, besoin adapté, groupe, expiration et disponibilité actuelle.
+- Bateau 3D, plan et liste ; sélection manuelle et propositions de proximité respectant le nombre prévu. Le design nocturne, les couleurs, la caméra responsive et les performances de rendu à la demande sont conservés.
+- Page hôte HTML `/integration-host.html` : ouverture réelle de `/embed` dans une iframe, échange d’événements vérifiant origine/source/version/identifiant, puis retour des numéros après validation serveur. Aucune réservation ni retenue créée par la sélection.
+- Route web préparée pour une WebView avec pont `ReactNativeWebView.postMessage`. Le conteneur officiel reste à tester.
+- Recherche de destinations cabine, restaurants, réception, boutique, espace enfants et zone chien fictive. Plans par pont et instructions écrites ; option sans escalier et prise en compte des incidents d’ascenseur. Point de départ manuel ou lien d’un repère fixe.
+- Plan structuré et calcul de trajet exposés par API ; modèle intermédiaire d’import CSV avec validation des identifiants, géométries, ponts et accès. Les équipements inconnus restent `null`.
 
 ## Vérification
 
-- TypeScript sur les trois workspaces.
-- 11 tests partagés : propositions, routage et contrat de sélection.
-- 6 tests de caméra : ancrage zoom/rotation, cadrage des fiches et panneau bureau.
-- 9 tests API avec PostgreSQL dans un schéma temporaire isolé : disponibilité concurrente, rôles, sélection sans réservation, prix serveur, événements et CORS.
-- Parcours navigateur Chromium : propositions pour six voyageurs, retour de sélection validée à 123 €, récapitulatif à 326 €, commandes souris/clavier et consultation de lieux. La refonte a été contrôlée aux formats 1488 × 1058, 390 × 844 et 576 × 725, sans débordement horizontal observé.
-- Export web statique ; les captures et journaux de travail restent dans `tmp/`, ignoré par Git.
+TypeScript et export web vérifiés. 15 tests du domaine et de l’import, 11 tests d’intégration PostgreSQL dans un schéma isolé. Le parcours famille à 2 cabines a été parcouru dans l’application et dans la page hôte indépendante, jusqu’au retour des numéros. Le format 390 × 844 a été vérifié pour la sélection et le guidage ; le scénario duo refuse l’ajout d’une deuxième cabine.
 
-## Suite prévue
+Les tests navigateur sont réalisés dans le navigateur intégré sur ordinateur, avec viewport mobile émulé. Pas de validation physique iPhone 14, Safari mobile ou WebView officielle. Les données commerciales et les trajets restent simulés.
 
-Attendre les plans fournis par l’organisateur, puis adapter cabines, repères, accès et graphe des passages. Les coordonnées, capacités, équipements et prix actuels sont schématiques ou fictifs. Vérifier Safari/iPhone réel, gestes tactiles, lecteurs d’écran et fluidité avant la présentation. QR codes et localisation automatique sont reportés. Hébergement et raccordement aux outils de l’entreprise restent à définir avec leurs interfaces réelles.
+## À réception des données officielles
 
-Les commandes de développement, d’export et de connexion depuis un téléphone sont dans le README.
+Examiner les CSV et la vidéo du check-in, documenter la légende et les unités avec les coaches, puis écrire l’adaptateur vers le format intermédiaire. Contrôler les portes et passages, relier les identifiants au moteur de disponibilités et remplacer le catalogue de démo. Le modèle d’import est par navire ; le rendu actuel et le mock restent spécialisés Mega Regina, l’extension graphique à la flotte n’est pas encore validée.
+
+Pas de scanner QR, suivi continu, ouverture Salto, paiement réel ou fonctionnement hors connexion complet. Aucun système officiel n’est connecté.
+
+## Documents de référence
+
+- [Conformité, réflexion et scénario de démonstration](CONFORMITE-DU-SUJET.md)
+- [Contrat API et intégration GWT/WebView](INTEGRATION.md)
+- [Préparation des CSV](plans/IMPORT-CSV.md)
+- [Design conservé](../DESIGN.md)
+- [Revue visuelle de la refonte](../design-qa.md)

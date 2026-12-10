@@ -4,10 +4,20 @@ import type { JourneyDetails } from './journey';
 
 export interface CabinSelectionContext {
   version: 1; reservationId: string; journey: JourneyDetails;
+  contextId: string;
+  requiredCabinCount: number;
+  availableCabinIds: string[];
+  expiresAt: string;
 }
 export interface CabinSelectionResult {
-  version: 1; reservationId: string; vesselId: string; sailingId: string;
+  version: 1; contextId: string; reservationId: string; vesselId: string; sailingId: string;
   cabinIds: string[]; cabinTotalCents: number; currency: 'EUR'; status: 'selection';
+}
+export function contextSelectionIssue(context: CabinSelectionContext, ids: readonly string[], catalog: readonly Cabin[] = cabins): string | null {
+  if (!Number.isInteger(context.requiredCabinCount) || context.requiredCabinCount < 1 || context.requiredCabinCount > 4) return 'Le nombre de cabines du dossier est invalide.';
+  if (ids.length !== context.requiredCabinCount) return `Choisissez exactement ${context.requiredCabinCount} cabine${context.requiredCabinCount > 1 ? 's' : ''}, comme prévu dans votre réservation.`;
+  if (ids.some(id => !context.availableCabinIds.includes(id))) return 'Une cabine ne fait pas partie des disponibilités de votre réservation.';
+  return selectionIssue(context.journey, ids, catalog);
 }
 export function selectionIssue(journey: JourneyDetails,ids: readonly string[],catalog: readonly Cabin[] = cabins): string | null {
   const people = journey.search.adults+journey.search.children+journey.search.babies;
@@ -21,8 +31,8 @@ export function selectionIssue(journey: JourneyDetails,ids: readonly string[],ca
 }
 export function createSelectionResult(context: CabinSelectionContext,chosen: readonly Cabin[]): CabinSelectionResult {
   const ids = chosen.map(cabin => cabin.id);
-  const issue = selectionIssue(context.journey,ids,chosen);
+  const issue = contextSelectionIssue(context,ids,chosen);
   if (issue) throw new Error(issue);
-  return { version: 1,reservationId: context.reservationId,vesselId: context.journey.sailing.vesselId,sailingId: context.journey.sailing.id,
+  return { version: 1,contextId: context.contextId,reservationId: context.reservationId,vesselId: context.journey.sailing.vesselId,sailingId: context.journey.sailing.id,
     cabinIds: ids,cabinTotalCents: chosen.reduce((sum,cabin) => sum+cabin.priceCents,0),currency: 'EUR',status: 'selection' };
 }

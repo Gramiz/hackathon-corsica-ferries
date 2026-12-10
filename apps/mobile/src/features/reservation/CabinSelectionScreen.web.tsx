@@ -25,12 +25,12 @@ class SceneBoundary extends Component<{ children: React.ReactNode; onFallback: (
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 }}><Text style={{ color: '#F4F6FC', fontSize: 18, textAlign: 'center' }}>Le plan 3D n’a pas pu être affiché. Vous pouvez choisir vos cabines dans la liste.</Text><Action title="Choisir dans la liste" onPress={this.props.onFallback} /></View> : this.props.children; }
 }
-export default function CabinSelectionScreen() {
+export default function CabinSelectionScreen({ onComplete, onCancel }: { onComplete?: (result: CabinSelectionResult) => void; onCancel?: () => void } = {}) {
   const c = useColors();
   const { width }=useWindowDimensions(); const desktop=Platform.OS==='web' && width>=1100;
   const compactWide=!desktop && width>=500;
   const defaultCamera = desktop ? { ...defaultView,yaw: .52,tilt: .88,zoom: 1.08 } : compactWide ? { ...defaultView,yaw: .22,tilt: .78,zoom: 1.04 } : { ...defaultView,yaw: -.95,tilt: .86,zoom: 1.1 };
-  const { state, error, loading, group, refresh } = useBoat();
+  const { state, error, loading, group, refresh, setDestination } = useBoat();
   const { sailing, search, selected, setSelected,selectionContext,acceptSelection } = useReservation();
   const [deckId, setDeckId] = useState<ShipDeckId>('5');
   const [view, setView] = useState<BoatView>(() => ({ ...defaultCamera }));
@@ -60,7 +60,8 @@ export default function CabinSelectionScreen() {
     return ()=>observer.disconnect();
   },[sailing?.id]);
   const cabins = state?.cabins ?? planCabins;
-  const occupiedList = useMemo(() => state?.occupiedCabinIds ?? [], [state?.occupiedCabinIds]);
+  const occupiedList = useMemo(() => [...new Set([...(state?.occupiedCabinIds ?? []), ...cabins.filter(cabin => selectionContext && !selectionContext.availableCabinIds.includes(cabin.id)).map(cabin => cabin.id)])], [state?.occupiedCabinIds, cabins, selectionContext]);
+  const requiredCount = selectionContext?.requiredCabinCount;
   const occupied = useMemo(() => new Set(occupiedList), [occupiedList]);
   const allowed = useMemo(() => cabins.filter(cabin => (!windowOnly || cabin.window) && (!adaptedOnly || cabin.accessible)), [cabins, windowOnly, adaptedOnly]);
   const compatibleIds = useMemo(() => allowed.map(c => c.id), [allowed]);
@@ -75,7 +76,7 @@ export default function CabinSelectionScreen() {
   const cabinPrice = selectedCabins.reduce((sum,cabin) => sum + cabin.priceCents,0);
   const people = search.adults + search.children + search.babies;
   const needsAdapted = search.accessible && !selectedCabins.some(cabin => cabin.accessible);
-  const enough = selectedCabins.reduce((sum,cabin) => sum + cabin.capacity,0) >= people && !needsAdapted;
+  const enough = (!requiredCount || selected.length === requiredCount) && selectedCabins.reduce((sum,cabin) => sum + cabin.capacity,0) >= people && !needsAdapted;
   const blockedEdges = useMemo(() => state?.incidents.filter(incident => incident.active).map(incident => incident.edgeId) ?? [],[state?.incidents]);
   useEffect(() => {
     if (!state) return;
@@ -104,14 +105,14 @@ export default function CabinSelectionScreen() {
   function toggleCabin(id: string) {
     const removing = selected.includes(id);
     if (!removing && (occupied.has(id) || !allowedIds.has(id))) { setMessage('Cette cabine est prise ou ne correspond pas à vos préférences.'); return; }
-    if (!removing && selected.length>=4) { setMessage('Vous pouvez sélectionner jusqu’à quatre cabines pour cette réservation.'); return; }
+    if (!removing && selected.length >= (requiredCount ?? 4)) { setMessage(requiredCount ? `Votre réservation prévoit exactement ${requiredCount} cabine${requiredCount > 1 ? 's' : ''}. Retirez une cabine pour la remplacer.` : 'Vous pouvez sélectionner jusqu’à quatre cabines pour cette réservation.'); return; }
     setSelected(ids => removing ? ids.filter(previous => previous!==id) : ids.includes(id) ? ids : [...ids,id]);
     setMessage('');
     AccessibilityInfo.announceForAccessibility(`Cabine ${id} ${removing ? 'retirée de' : 'ajoutée à'} votre sélection.`);
   }
   function applyProposal(proposal: CabinGroupProposal) {
     const chosen = cabins.filter(cabin => proposal.cabinIds.includes(cabin.id));
-    if (!state || error || chosen.length!==proposal.cabinIds.length || chosen.some(cabin => occupied.has(cabin.id)) || chosen.reduce((sum,cabin) => sum+cabin.priceCents,0)!==proposal.priceCents) {
+    if (!state || error || chosen.length!==proposal.cabinIds.length || (requiredCount && chosen.length !== requiredCount) || chosen.some(cabin => occupied.has(cabin.id)) || chosen.reduce((sum,cabin) => sum+cabin.priceCents,0)!==proposal.priceCents) {
       setPanel(null); setMessage('Les disponibilités ou les tarifs ont changé. Relancez une recherche de cabines proches.'); return;
     }
     setSelected(proposal.cabinIds); setDeckId(String(proposal.deck) as ShipDeckId); lastCabinDeck.current=String(proposal.deck) as ShipDeckId;
@@ -127,8 +128,8 @@ export default function CabinSelectionScreen() {
     if (!selectionContext) { router.push('/checkout'); return; }
     continuing.current = true; setValidating(true);
     try {
-      const result = await api<CabinSelectionResult>('/selection/validate','passenger',group,{ method: 'POST',body: JSON.stringify({ reservationId: selectionContext.reservationId,cabinIds: selected,journey: { sailingId: sailing.id,search } }) });
-      acceptSelection(result); router.back();
+      const result = await api<CabinSelectionResult>('/selection/validate','passenger',group,{ method: 'POST',body: JSON.stringify({ contextId: selectionContext.contextId,cabinIds: selected }) });
+      acceptSelection(result); if (onComplete) onComplete(result); else router.replace('/integration-demo');
     } catch (issue) { notify.alert('Sélection à vérifier',issue instanceof Error ? issue.message : 'Réessayez après actualisation.'); void refresh(); }
     finally { continuing.current=false; setValidating(false); }
   }
@@ -159,14 +160,16 @@ export default function CabinSelectionScreen() {
   const closeDetails=() => { setFocused(null); setFocusedPoi(null); };
   const summary=<>
     {!current && !poi && <div className="night-intro"><h1>Votre cabine,<br />votre traversée.</h1><div className="night-passengers"><Icon name="people" size={25} color="currentColor" />{people} voyageur{people>1?'s':''}</div></div>}
-    {poi ? <div className="night-detail"><div className="night-detail-heading"><Icon name={poiIcon[poi.category]} size={24} color="#FFED00" /><h2>{poi.label}</h2><button className="night-icon" aria-label="Fermer la fiche du lieu" onClick={closeDetails}><Icon name="close" color="currentColor" /></button></div><p>Pont {poi.deck}</p><p className="night-muted">{poi.detail}</p><button className="night-link" onClick={returnToCabins}>Revenir aux cabines</button></div> : current ? <div className="night-detail"><div className="night-detail-heading"><h2>Cabine {current.id}</h2><button className="night-icon" aria-label="Fermer la fiche de cabine" onClick={closeDetails}><Icon name="close" color="currentColor" /></button></div><p>Pont {current.deck} · {current.capacity} couchages</p><p className="night-muted">{current.window ? 'Avec hublot' : 'Cabine intérieure'}{current.accessible ? ' · Adaptée (démo)' : ''}</p><div className="night-cabin-price"><span>{occupied.has(current.id) ? 'Déjà prise' : !allowedIds.has(current.id) ? 'Hors préférences' : selected.includes(current.id) ? 'Dans votre sélection' : 'Disponible'}</span><strong>{formatPrice(current.priceCents)}</strong></div><button className="night-secondary" disabled={!selected.includes(current.id) && (occupied.has(current.id) || !allowedIds.has(current.id) || selected.length>=4)} onClick={() => toggleCabin(current.id)}><Icon name={selected.includes(current.id) ? 'minus' : 'plus'} size={18} color="currentColor" />{selected.includes(current.id) ? 'Retirer cette cabine' : 'Ajouter à ma sélection'}</button></div> : null}
+    {poi ? <div className="night-detail"><div className="night-detail-heading"><Icon name={poiIcon[poi.category]} size={24} color="#FFED00" /><h2>{poi.label}</h2><button className="night-icon" aria-label="Fermer la fiche du lieu" onClick={closeDetails}><Icon name="close" color="currentColor" /></button></div><p>Pont {poi.deck}</p><p className="night-muted">{poi.detail}</p>{!onComplete && !['access','exit'].includes(poi.category) && <button className="night-primary" onClick={() => { setDestination(`poi:${poi.id}`); router.push('/guidance'); }}>Y aller<Icon name="arrow" color="currentColor" /></button>}<button className="night-link" onClick={returnToCabins}>Revenir aux cabines</button></div> : current ? <div className="night-detail"><div className="night-detail-heading"><h2>Cabine {current.id}</h2><button className="night-icon" aria-label="Fermer la fiche de cabine" onClick={closeDetails}><Icon name="close" color="currentColor" /></button></div><p>Pont {current.deck} · {current.capacity} couchages</p><p className="night-muted">{current.window ? 'Avec hublot' : 'Cabine intérieure'}{current.accessible ? ' · Adaptée (démo)' : ''}</p><div className="night-cabin-price"><span>{occupied.has(current.id) ? 'Déjà prise' : !allowedIds.has(current.id) ? 'Hors préférences' : selected.includes(current.id) ? 'Dans votre sélection' : 'Disponible'}</span><strong>{formatPrice(current.priceCents)}</strong></div><button className="night-secondary" disabled={!selected.includes(current.id) && (occupied.has(current.id) || !allowedIds.has(current.id) || selected.length>=4)} onClick={() => toggleCabin(current.id)}><Icon name={selected.includes(current.id) ? 'minus' : 'plus'} size={18} color="currentColor" />{selected.includes(current.id) ? 'Retirer cette cabine' : 'Ajouter à ma sélection'}</button></div> : null}
     <div className="night-selection">
+      {!!requiredCount && !selected.length && <p className="night-quota">{requiredCount} cabine{requiredCount > 1 ? 's' : ''} à choisir dans votre dossier</p>}
       {!!selected.length && <><p className="night-muted">Vos cabines sélectionnées</p><div className="night-cabin-tags">{selectedCabins.map(cabin => <button key={cabin.id} aria-label={`Voir la cabine sélectionnée ${cabin.id}`} onClick={() => pick(cabin.id)}><Icon name="bed" size={19} color="currentColor" />{cabin.id}</button>)}</div><div className="night-selection-meta"><span><Icon name="layers" size={20} color="currentColor" />{[...new Set(selectedCabins.map(cabin => cabin.deck))].length===1 ? `Pont ${selectedCabins[0]!.deck}` : 'Plusieurs ponts'}</span><span><Icon name="bed" size={20} color="currentColor" />{capacity} couchages</span></div></>}
-      {!selected.length && !current && !poi && <p className="night-help">Choisissez une cabine sur le bateau, ou trouvez des cabines proches pour votre groupe.</p>}
+      {!selected.length && !current && !poi && <p className="night-help">{requiredCount ? `Choisissez les ${requiredCount} cabine${requiredCount > 1 ? 's' : ''} prévues dans votre réservation.` : 'Choisissez une cabine sur le bateau, ou trouvez des cabines proches pour votre groupe.'}</p>}
       {!!message && <p className="night-message night-proposal-message" role="status">{message}</p>}
-      {!!selected.length && <div className="night-total"><span className="night-muted">Total cabines</span><strong>{formatPrice(cabinPrice)}</strong><small>Hors traversée et véhicule</small></div>}
+      {!!selected.length && <div className="night-total"><span className="night-muted">{requiredCount ? `${selected.length} / ${requiredCount} cabine${requiredCount > 1 ? 's choisies' : ' choisie'}` : 'Total cabines'}</span><strong>{formatPrice(cabinPrice)}</strong><small>{requiredCount ? 'Tarif indicatif de démonstration' : 'Hors traversée et véhicule'}</small></div>}
       {needsAdapted && !!selected.length && <p className="night-message" role="status">Ajoutez au moins une cabine adaptée.</p>}
-      {!enough && !!selected.length && !needsAdapted && <p className="night-message" role="status">Ajoutez une cabine pour accueillir les {people} voyageurs.</p>}
+      {!enough && !!selected.length && !needsAdapted && !requiredCount && <p className="night-message" role="status">Ajoutez une cabine pour accueillir les {people} voyageurs.</p>}
+      {!!requiredCount && selected.length !== requiredCount && !!selected.length && <p className="night-message" role="status">Choisissez encore {Math.max(0,requiredCount-selected.length)} cabine(s) pour compléter le dossier.</p>}
       {!!selected.length ? <button className="night-primary" disabled={!enough || !ready} onClick={() => void continueSelection()}>{validating ? 'Vérification…' : selectionContext ? 'Valider ces cabines' : 'Continuer la réservation'}<Icon name="arrow" size={20} color="currentColor" /></button> : <button className="night-primary" onClick={() => setPanel('group')}><Icon name="people" size={21} color="currentColor" />Voyager ensemble</button>}
       <button className="night-link" onClick={() => setPanel('group')}>{selected.length ? 'Modifier la proposition' : 'Trouver des cabines proches'}</button>
     </div>
@@ -175,7 +178,7 @@ export default function CabinSelectionScreen() {
     <StatusBar style="light" />
     <div className="night-ocean" aria-hidden="true" />
     <div className="night-scene">{list ? <div className="night-list" style={desktop ? undefined : {bottom:summaryHeight+92}}><CabinList cabins={onDeck} occupied={occupied} compatible={allowedIds} selected={selected} top={20} bottom={24} onInspect={pick} onToggle={toggleCabin} /></div> : <SceneBoundary onFallback={() => setList(true)}><Suspense fallback={<div className="night-loading" role="status"><ActivityIndicator color="#FFED00" /><p>Préparation du navire…</p></div>}><Scene deckId={deckId} cabins={cabins} occupied={occupiedList} selected={selected} compatible={compatibleIds} view={view} onView={setView} onSelect={pick} dark night exploded={exploded} selectedPoi={focusedPoi} onSelectPoi={locatePoi} padding={padding} reduceMotion={reduceMotion} /></Suspense></SceneBoundary>}</div>
-    <header className="night-header"><button className="night-icon" aria-label="Retour aux traversées" onClick={() => router.back()}><Icon name="back" color="currentColor" /></button><a className="night-brand" href="/" onClick={event => { event.preventDefault(); router.navigate('/'); }}><Icon name="ferry" size={31} color="#FFED00" /><span>Corsica Ferries</span></a><span className="night-header-route">{sailing.departure}<Icon name="arrow" size={19} color="currentColor" />{sailing.arrival}</span><span className="night-header-ship">{sailing.vesselName}</span><button className="night-header-services" aria-label="À bord" onClick={() => setPanel('places')}><Icon name="pin" size={19} color="currentColor" /><span>À bord</span></button></header>
+    <header className="night-header"><button className="night-icon" aria-label="Retour au dossier" onClick={() => onCancel ? onCancel() : router.replace('/integration-demo')}><Icon name="back" color="currentColor" /></button><a className="night-brand" href="/" onClick={event => { event.preventDefault(); if (onCancel) onCancel(); else router.navigate('/'); }}><Icon name="ferry" size={31} color="#FFED00" /><span>Corsica Ferries</span></a><span className="night-header-route">{sailing.departure}<Icon name="arrow" size={19} color="currentColor" />{sailing.arrival}</span><span className="night-header-ship">{sailing.vesselName}</span><button className="night-header-services" aria-label="À bord" onClick={() => setPanel('places')}><Icon name="pin" size={19} color="currentColor" /><span>À bord</span></button></header>
     <aside ref={summaryRef} className={`night-summary ${current || poi ? 'night-summary--detail' : ''}`} aria-label="Votre sélection de cabines">{summary}</aside>
     <p className="night-mobile-notice">Plan de démonstration · tarifs fictifs</p>
     <nav className="night-decks" aria-label="Ponts du navire"><button className="night-mobile-deck" onClick={() => setPanel('decks')}><Icon name="layers" size={20} color="currentColor" /><span>Pont {deck.id}</span><Icon name="down" size={15} color="currentColor" /></button><div className="night-deck-list">{[...shipDecks].reverse().map(item => <button key={item.id} className={item.id===deckId ? 'is-active' : ''} aria-current={item.id===deckId ? 'true' : undefined} aria-label={`Pont ${item.id}, ${item.label}`} onClick={() => changeDeck(shipDecks.findIndex(next => next.id===item.id))}><span className="night-deck-number">{item.id}</span><span>{item.label}</span></button>)}</div></nav>
@@ -185,7 +188,7 @@ export default function CabinSelectionScreen() {
       {panel==='places' && <ShipPlacesList onChoose={locatePoi} />}
       {panel==='decks' && [...shipDecks].reverse().map(item=><Pressable key={item.id} accessibilityRole="button" accessibilityState={{selected:item.id===deckId}} onPress={()=>{changeDeck(shipDecks.findIndex(next=>next.id===item.id));setPanel(null);}} style={{minHeight:56,flexDirection:'row',alignItems:'center',gap:16,borderBottomWidth:.5,borderColor:c.line}}><Text style={{color:c.ink,fontSize:21,fontWeight:'700',width:36}}>{item.id}</Text><Body>{item.label}</Body></Pressable>)}
       {panel==='filters' && <><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',minHeight:56}}><Body>Avec hublot</Body><Switch accessibilityLabel="Uniquement avec hublot" value={windowOnly} onValueChange={setWindowOnly} /></View><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',minHeight:56}}><Body>Cabine adaptée</Body><Switch accessibilityLabel="Uniquement les cabines adaptées" value={adaptedOnly} onValueChange={setAdaptedOnly} /></View><Body muted>{available.length} cabines compatibles disponibles.</Body><Action title="Appliquer les préférences" onPress={()=>{setSelected(ids=>ids.filter(id=>allowedIds.has(id)));setPanel(null);}} /></>}
-      {panel==='group' && <GroupCabinChooser cabins={cabins} occupied={occupiedList} people={people} accessibleRequired={search.accessible} blockedEdges={blockedEdges} onChoose={applyProposal} />}
+      {panel==='group' && <GroupCabinChooser cabins={cabins} occupied={occupiedList} requiredCount={requiredCount} people={people} accessibleRequired={search.accessible} blockedEdges={blockedEdges} onChoose={applyProposal} />}
     </Panel>
   </main>;
 }

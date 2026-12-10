@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
-import { defaultSearch, type JourneySearch, type Sailing, type CabinSelectionContext, type CabinSelectionResult } from '@corsica/shared';
+import { defaultSearch, type JourneySearch, type Sailing, type CabinSelectionContext, type CabinSelectionResult, contextSelectionIssue } from '@corsica/shared';
 
 type ReservationContextValue = {
   search: JourneySearch;
@@ -32,7 +32,9 @@ export function ReservationProvider({ children }: { children: React.ReactNode })
     setSelected([]); setSelectionContext(context); setSelectionResult(null);
   };
   const acceptSelection = (result: CabinSelectionResult) => {
-    if (!selectionContext || result.reservationId!==selectionContext.reservationId || result.sailingId!==selectionContext.journey.sailing.id || result.vesselId!==selectionContext.journey.sailing.vesselId) throw new Error('Cette sélection ne correspond plus à la réservation ouverte.');
+    if (!selectionContext || result.contextId!==selectionContext.contextId || result.reservationId!==selectionContext.reservationId || result.sailingId!==selectionContext.journey.sailing.id || result.vesselId!==selectionContext.journey.sailing.vesselId) throw new Error('Cette sélection ne correspond plus à la réservation ouverte.');
+    const issue = contextSelectionIssue(selectionContext, result.cabinIds);
+    if (issue) throw new Error(issue);
     setSelected(result.cabinIds); setSelectionResult(result);
   };
   return <ReservationContext.Provider value={{ search,updateSearch,sailing,chooseSailing,selected,setSelected,activeSailingId,setActiveSailingId,selectionContext,selectionResult,openSelection,acceptSelection,

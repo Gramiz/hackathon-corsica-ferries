@@ -1,4 +1,5 @@
 import type { Cabin, Deck, RouteEdge, RouteNode } from './models';
+import { shipPois } from './places';
 import { cabinLayout } from './ship-layout';
 
 export const boat = {
@@ -44,3 +45,21 @@ export const demoIncidents = [
   { edgeId: 'lift-forward-4-5', label: 'Ascenseur avant · ponts 4–5', active: false },
   { edgeId: 'lift-aft-4-5', label: 'Ascenseur arrière · ponts 4–5', active: false },
 ];
+
+// Extensions de circulation fictives pour démontrer les trajets vers les services.
+// Aucun de ces liens ne constitue un relevé d'accessibilité du navire réel.
+for (const deck of [7, 8, 9, 10]) {
+  [850, 650, 400, 290].forEach((x, row) => {
+    nodes.push({ id: `${deck}-corridor-${row}`, deck, x, y: 96, label: row === 0 ? 'Repère avant' : row === 3 ? 'Repère arrière' : 'Couloir central' });
+    if (row > 0) edges.push({ id: `${deck}-walk-${row}`, from: `${deck}-corridor-${row - 1}`, to: `${deck}-corridor-${row}`, cost: 8 });
+  });
+  edges.push({ id: `stairs-${deck-1}-${deck}`, from: `${deck-1}-corridor-1`, to: `${deck}-corridor-1`, cost: 5, stairs: true, label: `Prenez les escaliers entre les ponts ${deck-1} et ${deck}.` });
+  if (deck <= 8) for (const [side, row] of [['forward', 0], ['aft', 3]] as const) {
+    edges.push({ id: `lift-${side}-${deck-1}-${deck}`, from: `${deck-1}-corridor-${row}`, to: `${deck}-corridor-${row}`, cost: 12, label: `Prenez l’ascenseur ${side === 'forward' ? 'avant' : 'arrière'} entre les ponts ${deck-1} et ${deck}.` });
+  }
+}
+for (const poi of shipPois.filter(poi => !['access', 'exit'].includes(poi.category))) {
+  const nearest = [850, 650, 400, 290].reduce((best, x, i, xs) => Math.abs(x-poi.x) < Math.abs(xs[best]!-poi.x) ? i : best, 0);
+  nodes.push({ id: `poi-${poi.id}`, deck: Number(poi.deck), x: poi.x, y: poi.y, label: poi.label });
+  edges.push({ id: `access-poi-${poi.id}`, from: `${poi.deck}-corridor-${nearest}`, to: `poi-${poi.id}`, cost: 4 });
+}

@@ -1,6 +1,6 @@
 # hackathon-corsica-ferries
 
-Application web responsive pour choisir, réserver et rejoindre une cabine Corsica Ferries. Le code commun reste aussi utilisable par les applications iOS et Android.
+Module web responsive pour choisir les numéros de cabines d’une réservation existante et se repérer à bord. Le code commun reste aussi utilisable par les applications iOS et Android.
 
 **Livrable principal : le web**, confirmé le 9 décembre 2026 à partir du sujet officiel. Bateau 3D, choix de cabines proches et retour de sélection vers une réservation de démonstration sont disponibles. Voir [l’état web et les prochaines étapes](docs/ETAT-WEB.md). Les anciens états mobile restent dans [l’historique 3D](docs/ETAT-RESERVATION-3D.md) et [l’historique du socle](docs/ETAT-PREMIER-JET.md).
 
@@ -52,7 +52,7 @@ npm run dev:web
 
 Ouvrir **http://localhost:8081** dans le navigateur. Aucune compilation Xcode, aucun émulateur et aucune installation d’application ne sont nécessaires pour ce parcours. Les changements React/TypeScript se mettent à jour pendant le développement.
 
-Pour explorer le module dans une réservation existante : accueil → **J’ai déjà une réservation** → **Choisir sur le bateau** → **Voyager ensemble**. Ce parcours simule une intégration ; il n’appelle aucun outil officiel de la compagnie.
+L’accueil ouvre désormais un dossier de check-in : **Famille · 2 cabines**, **Duo · 1 cabine** ou **Accès adapté · 1 cabine** → **Choisir sur le bateau**. Le nombre de cabines est fourni par l’API et ne peut pas être modifié dans ce parcours. La page `/integration-host.html` démontre le retour des numéros à un hôte indépendant. Voir le [contrat d’intégration](docs/INTEGRATION.md) et la [conformité au sujet](docs/CONFORMITE-DU-SUJET.md). Aucun outil officiel n’est connecté.
 
 **Exporter la version web :**
 
@@ -180,22 +180,25 @@ Recharger ensuite complètement l’app avec **Reload**. Ce changement de config
 
 Le SDK Android doit être accessible via `ANDROID_HOME` et ses dossiers `platform-tools` et `emulator` dans le PATH. Sur macOS, son emplacement habituel est `$HOME/Library/Android/sdk`. Utiliser l’emplacement réel sur chaque poste.
 
-## Parcours disponible
+## Parcours du livrable web
 
-1. **Réserver** : choisir ports, date, voyageurs, véhicule et besoins ; le prototype propose un aller simple.
-2. **Traversées** : comparer trois départs fictifs du Mega Regina et leurs prix, puis choisir un départ.
-3. **Cabine 3D** : explorer le bateau en plein écran, changer de pont, isoler ou écarter les niveaux, zoomer et sélectionner une cabine. Le relevé comprend 738 cabines sur les ponts 4, 5 et 6 ; les autres ponts donnent le contexte du bateau.
-4. **Liste et groupe** : choisir également sans la 3D, filtrer les cabines ou demander une proposition de cabines proches pour ce billet.
-5. **Récapitulatif** : vérifier les choix et confirmer une réservation de démonstration. Le serveur recalcule le prix et contrôle la disponibilité pour ce départ.
-6. **Mes voyages** : consulter le billet de démo et ouvrir le guidage vers sa cabine. Le départ est simulé ; un incident d’ascenseur peut modifier l’itinéraire.
-7. **Mon groupe** : rejoindre un code de démonstration partagé entre plusieurs appareils pour retrouver les mêmes réservations.
-8. **Compte** : créer un compte de test propre au prototype, se connecter et régler le guidage sans escalier. Le parcours équipage reste accessible ici.
+1. **Dossier existant** : l’API fournit traversée, voyageurs, nombre exact et liste des cabines disponibles.
+2. **Choix sur le bateau** : design « Traversée de nuit », modes 3D/plan/liste, propositions de cabines proches et sélection manuelle.
+3. **Retour au dossier** : validation côté serveur, puis retour des numéros ; aucune réservation ou retenue de disponibilité créée par le module.
+4. **Orientation à bord** : départ manuel ou lien d’un repère, destination cabine ou service, trajet sans escalier et incidents simulés.
+5. **Intégration** : `/integration-host.html` ouvre le module `/embed` dans une iframe ; le même point d’entrée prépare l’affichage en WebView.
 
-**Après cette mise à jour, recompiler l’app sur iOS et Android** : Expo GL et le calendrier nécessitent un nouveau binaire. Les Pods iOS locaux ont été synchronisés ; ouvrir le workspace et lancer avec `⌘R`, ou utiliser `npm run ios`. Sur Android, utiliser `npm run android`.
+L’ancien parcours de vente fictive reste à `/search`. Les écrans compte, groupe et équipage sont des outils secondaires de démonstration ; ils ne constituent pas une intégration réelle au système de la compagnie.
 
-Les horaires, affectations de navire, tarifs, capacités et équipements sont fictifs. La géométrie est schématique ; le relevé manuel du PDF ne constitue pas un plan actuel validé. Le billet affiché n’est pas un titre de transport.
+Les horaires, tarifs, capacités et équipements sont fictifs. La géométrie et les itinéraires sont schématiques ; les numéros issus du PDF public de 2022 ne constituent pas un plan actuel validé. La zone chien est explicitement un exemple fictif. La compatibilité Salto reste inconnue. Aucun billet officiel, paiement réel, suivi automatique ou scanner QR n’est fourni.
 
-Le placement automatique porte sur les cabines d’un même billet, à partir de leurs positions. L’optimisation entre plusieurs billets indépendants, les QR codes de localisation, le Bluetooth, le paiement, les notifications push et les intégrations réelles restent à réaliser. Les WebSocket synchronisent les applications connectées ; ils ne constituent pas des notifications push en arrière-plan.
+### Préparer les CSV
+
+```sh
+npm run plans:import -- docs/plans/exemple-normalise tmp/plan-exemple.json
+```
+
+L’importateur vérifie un format intermédiaire interne et génère un JSON sans modifier la base ni le bateau affiché. Les CSV des organisateurs et leur légende restent nécessaires pour écrire l’adaptateur réel. Voir [l’import des plans](docs/plans/IMPORT-CSV.md).
 
 ## Backend et données de démonstration
 

@@ -6,9 +6,9 @@ import { Action, Body } from '../../components/ui';
 import { Icon } from '../../components/Icon';
 import { Counter } from './components';
 
-export function GroupCabinChooser({ cabins,occupied,people,accessibleRequired,blockedEdges,onChoose }: {
+export function GroupCabinChooser({ cabins,occupied,people,accessibleRequired,blockedEdges,requiredCount,onChoose }: {
   cabins: Cabin[]; occupied: string[]; people: number; accessibleRequired: boolean;
-  blockedEdges: string[]; onChoose: (proposal: CabinGroupProposal) => void;
+  blockedEdges: string[]; requiredCount?: number; onChoose: (proposal: CabinGroupProposal) => void;
 }) {
   const c = useColors();
   const minimum = Math.max(1,Math.ceil(people / Math.max(1,...cabins.map(cabin => cabin.capacity))));
@@ -25,7 +25,7 @@ export function GroupCabinChooser({ cabins,occupied,people,accessibleRequired,bl
   useLayoutEffect(() => {
     revision.current++; if (timer.current) clearTimeout(timer.current);
     setProposals(null); setBusy(false); setError('');
-  }, [count,budget,deck,windowOnly,inventory,availability,blocked,people,accessibleRequired]);
+  }, [count,requiredCount,budget,deck,windowOnly,inventory,availability,blocked,people,accessibleRequired]);
   useEffect(() => () => { revision.current++; if (timer.current) clearTimeout(timer.current); }, []);
   function search() {
     Keyboard.dismiss(); setError('');
@@ -35,7 +35,7 @@ export function GroupCabinChooser({ cabins,occupied,people,accessibleRequired,bl
     setBusy(true); const version = ++revision.current;
     timer.current = setTimeout(() => {
       if (version !== revision.current) return;
-      const next = proposeCabinGroups(windowOnly ? cabins.filter(cabin => cabin.window) : cabins,{ people,count,occupied,budgetCents,deck,accessibleRequired,blockedEdges });
+      const next = proposeCabinGroups(windowOnly ? cabins.filter(cabin => cabin.window) : cabins,{ people,count: requiredCount ?? count,occupied,budgetCents,deck,accessibleRequired,blockedEdges });
       if (version !== revision.current) return;
       setProposals(next); setBusy(false);
       AccessibilityInfo.announceForAccessibility(next.length ? `${next.length} propositions de cabines proches disponibles.` : 'Aucune combinaison compatible. Modifiez le budget, le pont ou les préférences.');
@@ -43,7 +43,7 @@ export function GroupCabinChooser({ cabins,occupied,people,accessibleRequired,bl
   }
   return <>
     <Body>{people} voyageur{people>1?'s':''} sur cette réservation. Choisissez des cabines sur un même pont.</Body>
-    <Counter label="Nombre de cabines" detail="Pour cette réservation" value={count} min={Math.min(4,minimum)} max={4} onChange={setCount} />
+    {requiredCount ? <Body style={{ fontWeight: '700' }}>Votre dossier prévoit exactement {requiredCount} cabine{requiredCount > 1 ? 's' : ''}. Ce nombre est fixé par votre réservation.</Body> : <Counter label="Nombre de cabines" detail="Pour cette réservation" value={count} min={Math.min(4,minimum)} max={4} onChange={setCount} />}
     <View style={{ gap: 8 }}>
       <Text style={{ color: c.ink,fontSize: 17,fontWeight: '600' }}>Budget total des cabines</Text>
       <TextInput value={budget} onChangeText={setBudget} keyboardType="decimal-pad" returnKeyType="done" maxLength={10} accessibilityLabel="Budget total des cabines en euros, facultatif" placeholder="Sans limite" placeholderTextColor={c.secondary} style={{ backgroundColor: c.surface,color: c.ink,padding: 16,borderRadius: 12,fontSize: 17,minHeight: 52 }} />
@@ -62,7 +62,7 @@ export function GroupCabinChooser({ cabins,occupied,people,accessibleRequired,bl
       <View style={{ flexDirection: 'row',alignItems: 'flex-start',gap: 12 }}><Text style={{ color: c.ink,fontSize: 19,fontWeight: '700',flex: 1 }}>{proposal.title}</Text><Text style={{ color: c.ink,fontSize: 21,fontWeight: '700' }}>{formatPrice(proposal.priceCents)}</Text></View>
       <Text style={{ color: c.ink,fontSize: 16 }}>Cabines {proposal.cabinIds.join(', ')}</Text>
       {proposal.reasons.map(reason => <View key={reason} style={{ flexDirection: 'row',alignItems: 'flex-start',gap: 8 }}><Icon name="check" size={17} color={c.primary} /><Text style={{ color: c.secondary,fontSize: 14,flex: 1,lineHeight: 20 }}>{reason}</Text></View>)}
-      <Action secondary title={`Choisir ces ${proposal.cabinIds.length} cabine${proposal.cabinIds.length>1?'s':''}`} onPress={() => onChoose(proposal)} />
+      <Action secondary title={proposal.cabinIds.length === 1 ? 'Choisir cette cabine' : `Choisir ces ${proposal.cabinIds.length} cabines`} onPress={() => onChoose(proposal)} />
     </View>)}
     <Text style={{ color: c.secondary,fontSize: 12,lineHeight: 18 }}>Propositions calculées sur les couloirs du plan de démonstration, puis départagées par les positions. Distances, tarifs et équipements à confirmer avec les données de la compagnie. Les billets des autres participants restent indépendants.</Text>
   </>;
