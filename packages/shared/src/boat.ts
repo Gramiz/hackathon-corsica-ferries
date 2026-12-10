@@ -63,3 +63,26 @@ for (const poi of shipPois.filter(poi => !['access', 'exit'].includes(poi.catego
   nodes.push({ id: `poi-${poi.id}`, deck: Number(poi.deck), x: poi.x, y: poi.y, label: poi.label });
   edges.push({ id: `access-poi-${poi.id}`, from: `${poi.deck}-corridor-${nearest}`, to: `poi-${poi.id}`, cost: 4 });
 }
+
+// Garages (ponts 2, 3 et 3C de l'app) : circulation piétonne simulée le long du caisson central,
+// qui porte les escaliers et ascenseurs des garages (voir ship-stairs). Les repères x sont ceux
+// des ponts passagers : ascenseur avant, escalier central, ascenseur arrière.
+export const garageDeckLevels = [{ id: '2', level: 2 }, { id: '3', level: 3 }, { id: '3C', level: 3.5 }] as const;
+const corridorX = [850, 650, 400, 290];
+for (const { id, level } of garageDeckLevels) {
+  corridorX.forEach((x, row) => {
+    nodes.push({ id: `${id}-corridor-${row}`, deck: level, x, y: 96, label: row === 0 ? 'Ascenseur avant' : row === 1 ? 'Escalier central' : row === 3 ? 'Ascenseur arrière' : 'Caisson central' });
+    if (row > 0) edges.push({ id: `${id}-walk-${row}`, from: `${id}-corridor-${row - 1}`, to: `${id}-corridor-${row}`, cost: 8 });
+  });
+}
+const garageChain = ['2', '3', '3C', '4'] as const;
+const garageName = (id: string) => id === '4' ? 'le pont 4' : `le garage ${id}`;
+for (let index = 1; index < garageChain.length; index++) {
+  const lower = garageChain[index - 1]!; const upper = garageChain[index]!;
+  const between = `entre ${garageName(lower)} et ${garageName(upper)}`;
+  edges.push(
+    { id: `lift-forward-${lower}-${upper}`, from: `${lower}-corridor-0`, to: `${upper}-corridor-0`, cost: 12, label: `Prenez l’ascenseur avant ${between}.` },
+    { id: `lift-aft-${lower}-${upper}`, from: `${lower}-corridor-3`, to: `${upper}-corridor-3`, cost: 12, label: `Prenez l’ascenseur arrière ${between}.` },
+    { id: `stairs-${lower}-${upper}`, from: `${lower}-corridor-1`, to: `${upper}-corridor-1`, cost: 5, stairs: true, label: `Prenez l’escalier central ${between}.` },
+  );
+}

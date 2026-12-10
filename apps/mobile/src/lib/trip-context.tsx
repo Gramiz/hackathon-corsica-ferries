@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { CabinSelectionContext, ReservationView, TravelGroupView } from '@corsica/shared';
-import { api } from './api';
+import type { CabinSelectionContext, ReservationView, TravelGroupView, VehicleParking } from '@corsica/shared';
+import { api, ApiError } from './api';
 
 // Voyageur déjà connecté au site de réservation : son dossier courant est mémorisé
 // localement. Le sélecteur de démonstration permet d'endosser un autre dossier.
@@ -29,7 +29,14 @@ type TripValue = {
   leaveGroup: () => Promise<void>;
   demoReservations: { ref: string; label: string }[];
   resetDemo: () => Promise<void>;
+  /** Place de parking : celle du serveur, ou celle gardée sur le téléphone en attendant le réseau. */
+  parking: (VehicleParking & { pending: boolean }) | null;
+  saveParking: (spotId: string) => Promise<ParkingResult>;
+  clearParking: () => Promise<void>;
 };
+export type ParkingResult = { status: 'saved' } | { status: 'offline' } | { status: 'refused'; message: string };
+// Les garages n'ont souvent pas de réseau : la place scannée est d'abord gardée sur le téléphone.
+const parkingKey = (ref: string) => `corsica:parking:${ref}`;
 const TripContext = createContext<TripValue | null>(null);
 const initialRef = () => {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
@@ -44,6 +51,7 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState('');
   const [recorded, setRecorded] = useState(false);
   const [demoReservations, setDemoReservations] = useState<{ ref: string; label: string }[]>([]);
+  const [localParking, setLocalParking] = useState<(VehicleParking & { pending: boolean }) | null>(null);
   const generation = useRef(0);
   useEffect(() => {
     if (initialRef()) { void AsyncStorage.setItem(storageKey, ref); return; }
@@ -73,6 +81,34 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     void AsyncStorage.setItem(storageKey, next).catch(() => undefined);
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location.search.includes('dossier=')) window.history.replaceState(null, '', window.location.pathname);
   }, []);
+  // Place gardée sur le téléphone : relue au changement de dossier, renvoyée au serveur si elle attend.
+  useEffect(() => {
+    setLocalParking(null);
+    void AsyncStorage.getItem(parkingKey(ref)).then(stored => { if (stored) setLocalParking(JSON.parse(stored)); }).catch(() => undefined);
+  }, [ref]);
+  const storeParking = useCallback((value: (VehicleParking & { pending: boolean }) | null) => {
+    setLocalParking(value);
+    void (value ? AsyncStorage.setItem(parkingKey(ref), JSON.stringify(value)) : AsyncStorage.removeItem(parkingKey(ref))).catch(() => undefined);
+  }, [ref]);
+  const pushParking = useCallback(async (spotId: string): Promise<ParkingResult> => {
+    try {
+      const next = await api<ReservationView>(`/reservations/${encodeURIComponent(ref)}/parking`, 'passenger', 'CORSICA', { method: 'PUT', body: JSON.stringify({ spotId }) });
+      setView(next); storeParking(next.parking ? { ...next.parking, pending: false } : null);
+      return { status: 'saved' };
+    } catch (issue) {
+      if (issue instanceof ApiError) return { status: 'refused', message: issue.message };
+      return { status: 'offline' };
+    }
+  }, [ref, storeParking]);
+  useEffect(() => {
+    if (!localParking?.pending) return;
+    const retry = () => { void pushParking(localParking.spotId); };
+    retry();
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    window.addEventListener('online', retry);
+    const timer = setInterval(retry, 30_000);
+    return () => { window.removeEventListener('online', retry); clearInterval(timer); };
+  }, [localParking?.pending, localParking?.spotId, pushParking]);
   const send = useCallback(async <T,>(path: string, body: object) => {
     const result = await api<T>(path, 'passenger', 'CORSICA', { method: 'POST', body: JSON.stringify(body) });
     await refresh(); return result;
@@ -85,7 +121,20 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     joinGroup: code => send<TravelGroupView>('/groups/join', { code, ref }),
     leaveGroup: async () => { if (view?.group) await send(`/groups/${view.group.id}/leave`, { ref }); },
     demoReservations,
-    resetDemo: async () => { setRecorded(false); await send('/demo/reset', {}); },
+    resetDemo: async () => { setRecorded(false); storeParking(null); await send('/demo/reset', {}); },
+    parking: localParking?.pending ? localParking : view?.parking ? { ...view.parking, pending: false } : null,
+    saveParking: async spotId => {
+      const previous = localParking;
+      storeParking({ spotId, savedAt: new Date().toISOString(), pending: true });
+      const result = await pushParking(spotId);
+      if (result.status === 'refused') storeParking(previous?.pending ? null : previous);
+      return result;
+    },
+    clearParking: async () => {
+      storeParking(null);
+      const next = await api<ReservationView>(`/reservations/${encodeURIComponent(ref)}/parking`, 'passenger', 'CORSICA', { method: 'DELETE' });
+      setView(next);
+    },
   };
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>;
 }

@@ -198,3 +198,29 @@ test('les plans et les itinéraires vers les services sont exposés par API', as
   assert.equal(route.statusCode, 200);
   assert.ok(route.json().route.nodeIds.includes('poi-information'));
 });
+
+test('place de parking : enregistrée par scan, remplacée, unique par traversée, visible du groupe', async () => {
+  const put = (ref: string, spotId: string) => app.inject({ method: 'PUT', url: `/reservations/${ref}/parking`, headers: auth(), payload: { spotId } });
+  assert.equal((await get('/reservations/DEMO-FAMILLE-001')).json().parking, null);
+  // Saisie souple du code imprimé, normalisée par le serveur.
+  const saved = await put('DEMO-FAMILLE-001', '3 b 12');
+  assert.equal(saved.statusCode, 200, saved.body);
+  assert.equal(saved.json().parking.spotId, '3-B-12');
+  assert.equal((await put('DEMO-FAMILLE-001', '3-B-13')).json().parking.spotId, '3-B-13');
+  assert.equal((await get('/reservations/DEMO-FAMILLE-001')).json().parking.spotId, '3-B-13');
+  // Place prise par un autre véhicule, billet sans véhicule, place inconnue.
+  assert.equal((await put('DEMO-VOITURE-001', '3-B-13')).statusCode, 409);
+  assert.equal((await put('DEMO-VOITURE-001', '3-B-12')).statusCode, 200);
+  assert.equal((await put('DEMO-PIETON-001', '3-B-14')).statusCode, 422);
+  assert.equal((await put('DEMO-FAMILLE-001', '9-Z-1')).statusCode, 400);
+  // Le groupe voit le véhicule et la place de ses membres.
+  const group = (await post('/groups', { ref: 'DEMO-AMIS-001' })).json();
+  assert.equal((await post('/groups/join', { code: group.code, ref: 'DEMO-FAMILLE-001' })).statusCode, 200);
+  const member = (await get('/reservations/DEMO-AMIS-001')).json().group.members.find((item: { ref: string }) => item.ref === 'DEMO-FAMILLE-001');
+  assert.equal(member.parkingSpotId, '3-B-13');
+  assert.equal(member.vehicleLabel, 'Voiture · Peugeot 5008');
+  // Effacer libère la place.
+  const cleared = await app.inject({ method: 'DELETE', url: '/reservations/DEMO-FAMILLE-001/parking', headers: auth() });
+  assert.equal(cleared.json().parking, null);
+  assert.equal((await put('DEMO-AMIS-002', '3-B-13')).statusCode, 200);
+});

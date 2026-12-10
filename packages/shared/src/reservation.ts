@@ -38,7 +38,12 @@ export interface GroupMember {
   joinedAt: string;
   captain: boolean;
   cabinIds: string[];
+  /** Véhicule du billet (libellé) et place scannée, visibles des autres membres du groupe. */
+  vehicleLabel: string | null;
+  parkingSpotId: string | null;
 }
+/** Place de parking enregistrée par scan du QR code de la place. */
+export interface VehicleParking { spotId: string; savedAt: string; }
 export interface TravelGroupView {
   id: string;
   code: string;
@@ -54,6 +59,8 @@ export interface ReservationView {
   group: TravelGroupView | null;
   role: 'captain' | 'member' | null;
   linked: { ref: string; holderName: string; cabinIds: string[] } | null;
+  /** Place de parking du véhicule du billet ; null si aucune place n'a été scannée (ou pas de véhicule). */
+  parking: VehicleParking | null;
 }
 export interface NeighbourProposal {
   linked: { ref: string; holderName: string; cabinIds: string[] };

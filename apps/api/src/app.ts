@@ -15,7 +15,7 @@ const sailingFor = (request: { headers: Record<string, unknown> }) => typeof req
 export async function buildApp(pool: Pool, options: { demoMode: boolean; logger?: boolean }) {
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 16_384 });
   const allowedOrigins=(process.env.CORS_ORIGINS ?? 'http://localhost:8081,http://127.0.0.1:8081').split(',').map(origin => origin.trim()).filter(Boolean);
-  await app.register(cors,{ origin: allowedOrigins,methods: ['GET','POST','OPTIONS'],allowedHeaders: ['Content-Type','Authorization','x-sailing-id'] });
+  await app.register(cors,{ origin: allowedOrigins,methods: ['GET','POST','PUT','DELETE','OPTIONS'],allowedHeaders: ['Content-Type','Authorization','x-sailing-id'] });
   await app.register(websocket);
   const clients = new Set<WebSocket>();
   const publish = (reason: ChangeEvent['reason']) => {
