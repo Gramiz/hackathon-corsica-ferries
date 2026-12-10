@@ -4,6 +4,8 @@ Application web responsive pour choisir, réserver et rejoindre une cabine Corsi
 
 **Livrable principal : le web**, confirmé le 9 décembre 2026 à partir du sujet officiel. Bateau 3D, choix de cabines proches et retour de sélection vers une réservation de démonstration sont disponibles. Voir [l’état web et les prochaines étapes](docs/ETAT-WEB.md). Les anciens états mobile restent dans [l’historique 3D](docs/ETAT-RESERVATION-3D.md) et [l’historique du socle](docs/ETAT-PREMIER-JET.md).
 
+La direction **Traversée de nuit** est appliquée à l’écran web du bateau : scène interactive blanche et jaune sur fond marin nocturne, résumé de sélection et repères de ponts. Le [design](DESIGN.md) et la [revue visuelle](design-qa.md) décrivent le résultat et les limites ; les plans officiels restent à intégrer.
+
 ## Commandes pour développer
 
 **Toutes les commandes se lancent à la racine du dépôt**, dans le dossier contenant ce README et le `package.json` principal. Ouvrir Docker Desktop avant de démarrer la base de données.

@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T08:19:51+00:00",
+  "title": "Design System: Corsica Ferries — Traversée de nuit",
+  "extensions": {
+    "colorMeta": {
+      "corsica-blue": {
+        "role": "primary",
+        "displayName": "Bleu Corsica",
+        "tonalRamp": [
+          "oklch(15% 0.0326 274.5)",
+          "oklch(27% 0.0653 274.5)",
+          "oklch(39% 0.0925 274.5)",
+          "oklch(51% 0.1088 274.5)",
+          "oklch(63% 0.1088 274.5)",
+          "oklch(75% 0.0925 274.5)",
+          "oklch(87% 0.0544 274.5)",
+          "oklch(95% 0.0218 274.5)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Jaune Corsica",
+        "tonalRamp": [
+          "oklch(15% 0.0590 104.0)",
+          "oklch(27% 0.1179 104.0)",
+          "oklch(39% 0.1671 104.0)",
+          "oklch(51% 0.1966 104.0)",
+          "oklch(63% 0.1966 104.0)",
+          "oklch(75% 0.1671 104.0)",
+          "oklch(87% 0.0983 104.0)",
+          "oklch(95% 0.0393 104.0)"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Jaune de survol",
+        "tonalRamp": [
+          "oklch(15% 0.0480 105.2)",
+          "oklch(27% 0.0960 105.2)",
+          "oklch(39% 0.1360 105.2)",
+          "oklch(51% 0.1600 105.2)",
+          "oklch(63% 0.1600 105.2)",
+          "oklch(75% 0.1360 105.2)",
+          "oklch(87% 0.0800 105.2)",
+          "oklch(95% 0.0320 105.2)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Mer nocturne",
+        "tonalRamp": [
+          "oklch(15% 0.0190 268.1)",
+          "oklch(27% 0.0380 268.1)",
+          "oklch(39% 0.0538 268.1)",
+          "oklch(51% 0.0633 268.1)",
+          "oklch(63% 0.0633 268.1)",
+          "oklch(75% 0.0538 268.1)",
+          "oklch(87% 0.0317 268.1)",
+          "oklch(95% 0.0127 268.1)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Bleu de panneau",
+        "tonalRamp": [
+          "oklch(15% 0.0224 268.8)",
+          "oklch(27% 0.0448 268.8)",
+          "oklch(39% 0.0635 268.8)",
+          "oklch(51% 0.0747 268.8)",
+          "oklch(63% 0.0747 268.8)",
+          "oklch(75% 0.0635 268.8)",
+          "oklch(87% 0.0373 268.8)",
+          "oklch(95% 0.0149 268.8)"
+        ]
+      },
+      "compact-surface": {
+        "role": "neutral",
+        "displayName": "Bleu de fiche compacte",
+        "tonalRamp": [
+          "oklch(15% 0.0196 267.3)",
+          "oklch(27% 0.0393 267.3)",
+          "oklch(39% 0.0556 267.3)",
+          "oklch(51% 0.0655 267.3)",
+          "oklch(63% 0.0655 267.3)",
+          "oklch(75% 0.0556 267.3)",
+          "oklch(87% 0.0327 267.3)",
+          "oklch(95% 0.0131 267.3)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Blanc de lecture",
+        "tonalRamp": [
+          "oklch(15% 0.0025 271.3)",
+          "oklch(27% 0.0050 271.3)",
+          "oklch(39% 0.0070 271.3)",
+          "oklch(51% 0.0083 271.3)",
+          "oklch(63% 0.0083 271.3)",
+          "oklch(75% 0.0070 271.3)",
+          "oklch(87% 0.0041 271.3)",
+          "oklch(95% 0.0017 271.3)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Brume bleue",
+        "tonalRamp": [
+          "oklch(15% 0.0107 266.0)",
+          "oklch(27% 0.0215 266.0)",
+          "oklch(39% 0.0304 266.0)",
+          "oklch(51% 0.0358 266.0)",
+          "oklch(63% 0.0358 266.0)",
+          "oklch(75% 0.0304 266.0)",
+          "oklch(87% 0.0179 266.0)",
+          "oklch(95% 0.0072 266.0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Trait commun",
+        "tonalRamp": [
+          "oklch(15% 0.0199 266.2)",
+          "oklch(27% 0.0398 266.2)",
+          "oklch(39% 0.0564 266.2)",
+          "oklch(51% 0.0664 266.2)",
+          "oklch(63% 0.0664 266.2)",
+          "oklch(75% 0.0564 266.2)",
+          "oklch(87% 0.0332 266.2)",
+          "oklch(95% 0.0133 266.2)"
+        ]
+      },
+      "scene-line": {
+        "role": "neutral",
+        "displayName": "Trait de scène",
+        "tonalRamp": [
+          "oklch(15% 0.0162 267.3)",
+          "oklch(27% 0.0324 267.3)",
+          "oklch(39% 0.0459 267.3)",
+          "oklch(51% 0.0540 267.3)",
+          "oklch(63% 0.0540 267.3)",
+          "oklch(75% 0.0459 267.3)",
+          "oklch(87% 0.0270 267.3)",
+          "oklch(95% 0.0108 267.3)"
+        ]
+      },
+      "control-line": {
+        "role": "neutral",
+        "displayName": "Trait de commande",
+        "tonalRamp": [
+          "oklch(15% 0.0151 267.6)",
+          "oklch(27% 0.0302 267.6)",
+          "oklch(39% 0.0428 267.6)",
+          "oklch(51% 0.0503 267.6)",
+          "oklch(63% 0.0503 267.6)",
+          "oklch(75% 0.0428 267.6)",
+          "oklch(87% 0.0252 267.6)",
+          "oklch(95% 0.0101 267.6)"
+        ]
+      },
+      "rail-line": {
+        "role": "neutral",
+        "displayName": "Trait de rail",
+        "tonalRamp": [
+          "oklch(15% 0.0151 265.9)",
+          "oklch(27% 0.0301 265.9)",
+          "oklch(39% 0.0427 265.9)",
+          "oklch(51% 0.0502 265.9)",
+          "oklch(63% 0.0502 265.9)",
+          "oklch(75% 0.0427 265.9)",
+          "oklch(87% 0.0251 265.9)",
+          "oklch(95% 0.0100 265.9)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Bleu atténué",
+        "tonalRamp": [
+          "oklch(15% 0.0184 264.8)",
+          "oklch(27% 0.0369 264.8)",
+          "oklch(39% 0.0523 264.8)",
+          "oklch(51% 0.0615 264.8)",
+          "oklch(63% 0.0615 264.8)",
+          "oklch(75% 0.0523 264.8)",
+          "oklch(87% 0.0307 264.8)",
+          "oklch(95% 0.0123 264.8)"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Alerte rosée",
+        "tonalRamp": [
+          "oklch(15% 0.0291 9.8)",
+          "oklch(27% 0.0583 9.8)",
+          "oklch(39% 0.0826 9.8)",
+          "oklch(51% 0.0972 9.8)",
+          "oklch(63% 0.0972 9.8)",
+          "oklch(75% 0.0826 9.8)",
+          "oklch(87% 0.0486 9.8)",
+          "oklch(95% 0.0194 9.8)"
+        ]
+      },
+      "success": {
+        "role": "neutral",
+        "displayName": "Confirmation menthe",
+        "tonalRamp": [
+          "oklch(15% 0.0262 161.7)",
+          "oklch(27% 0.0525 161.7)",
+          "oklch(39% 0.0743 161.7)",
+          "oklch(51% 0.0874 161.7)",
+          "oklch(63% 0.0874 161.7)",
+          "oklch(75% 0.0743 161.7)",
+          "oklch(87% 0.0437 161.7)",
+          "oklch(95% 0.0175 161.7)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Accroche immersive",
+        "purpose": "Grand écran de choix de cabine."
+      },
+      "headline": {
+        "displayName": "Titre de parcours",
+        "purpose": "Pages de formulaire communes."
+      },
+      "title": {
+        "displayName": "Titre de fiche",
+        "purpose": "Cabine ou lieu consulté."
+      },
+      "body": {
+        "displayName": "Texte courant",
+        "purpose": "Explications et instructions."
+      },
+      "label": {
+        "displayName": "Libellé de contrôle",
+        "purpose": "Modes et navigation."
+      },
+      "action": {
+        "displayName": "Action immersive",
+        "purpose": "Décision principale."
+      },
+      "price": {
+        "displayName": "Total cabines",
+        "purpose": "Comparer le prix de la sélection."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "button-state",
+        "value": "background-color .16s ease-out, color .16s ease-out, border-color .16s ease-out",
+        "purpose": "États de boutons sans préférence de réduction des animations."
+      },
+      {
+        "name": "camera-blend",
+        "value": "1 - Math.exp(-Math.min(delta, 1 / 30) * 18)",
+        "purpose": "Lissage de caméra ; facteur 1 pendant le geste ou en mode réduit."
+      },
+      {
+        "name": "deck-blend",
+        "value": "1 - Math.exp(-Math.min(delta, .05) * 12)",
+        "purpose": "Accompagnement du pont ; facteur 1 en mode réduit."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "small-phone-max",
+        "value": "400px"
+      },
+      {
+        "name": "compact-wide-camera-min",
+        "value": "500px"
+      },
+      {
+        "name": "navigation-spacing",
+        "value": "900px"
+      },
+      {
+        "name": "scene-desktop-min",
+        "value": "1100px"
+      },
+      {
+        "name": "scene-medium-max",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Action immersive",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action principale de la sélection de cabines.",
+      "html": "<button class=\"ds-primary\">Valider ces cabines →</button>",
+      "css": ".ds-primary {font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;min-height:60px;padding:14px 18px;width:100%;background:#FFED00;color:#252B6A;font-size:20px;font-weight:700;line-height:1.3;cursor:pointer;transition:background-color .16s ease-out;} .ds-primary:hover:not(:disabled){background:#FFF568;} .ds-primary:focus-visible{outline:2px solid #FFED00;outline-offset:4px;} .ds-primary:disabled{opacity:.4;cursor:default;} @media(prefers-reduced-motion:reduce){.ds-primary{transition:none;}}"
+    },
+    {
+      "name": "Action secondaire",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ajouter ou retirer explicitement une cabine.",
+      "html": "<button class=\"ds-secondary\">+ Ajouter à ma sélection</button>",
+      "css": ".ds-secondary {font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;display:flex;justify-content:center;align-items:center;gap:10px;border:1px solid #536080;border-radius:12px;min-height:60px;padding:14px 18px;width:100%;background:#1C2850;color:#F4F6FC;font-size:20px;font-weight:700;line-height:1.3;cursor:pointer;} .ds-secondary:hover:not(:disabled){background:#252B6A;} .ds-secondary:focus-visible{outline:2px solid #FFED00;outline-offset:4px;} .ds-secondary:disabled{opacity:.4;cursor:default;}"
+    },
+    {
+      "name": "Commande iconographique",
+      "kind": "button",
+      "refersTo": "button-icon",
+      "description": "Recentrer sans disperser les commandes sur le bateau.",
+      "html": "<button class=\"ds-icon\" aria-label=\"Recentrer le bateau\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m16 8-2.5 5.5L8 16l2.5-5.5Z\"/></svg></button>",
+      "css": ".ds-icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;height:48px;width:48px;border:1px solid #576381;border-radius:50%;background:#101A3A;color:#F4F6FC;padding:0;cursor:pointer;} .ds-icon:hover:not(:disabled){background:#252B6A;} .ds-icon:focus-visible{outline:2px solid #FFED00;outline-offset:4px;} .ds-icon:disabled{opacity:.4;cursor:default;}"
+    },
+    {
+      "name": "Cabine sélectionnée",
+      "kind": "chip",
+      "refersTo": "selected-cabin-tag",
+      "description": "Identifiant relié à la cabine sélectionnée.",
+      "html": "<button class=\"ds-cabin\" aria-label=\"Voir la cabine sélectionnée 4131\">4131</button>",
+      "css": ".ds-cabin{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;padding:12px 14px;min-height:48px;font-size:18px;font-weight:700;color:#252B6A;background:#FFED00;font-variant-numeric:tabular-nums;cursor:pointer;} .ds-cabin:hover{background:#FFED00;} .ds-cabin:focus-visible{outline:2px solid #FFED00;outline-offset:4px;}"
+    },
+    {
+      "name": "Date de traversée",
+      "kind": "input",
+      "refersTo": "date-input",
+      "description": "Champ de date web du formulaire de recherche.",
+      "html": "<input class=\"ds-date\" aria-label=\"Date de départ\" type=\"date\" value=\"2026-12-10\" />",
+      "css": ".ds-date{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;min-height:52px;width:100%;border:1px solid #405076;border-radius:12px;padding:14px;font-size:17px;background:#1C2850;color:#F4F6FC;color-scheme:dark;caret-color:#FFED00;accent-color:#FFED00;} .ds-date:hover{border-color:#405076;} .ds-date:focus-visible{outline:2px solid #FFED00;outline-offset:3px;}"
+    },
+    {
+      "name": "Surface commune",
+      "kind": "card",
+      "refersTo": "surface",
+      "description": "Conteneur du parcours, sans ombre décorative.",
+      "html": "<section class=\"ds-surface\"><strong>Votre traversée</strong><span>Choisissez vos cabines et retrouvez-les à bord.</span></section>",
+      "css": ".ds-surface{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:16px;background:#1C2850;color:#F4F6FC;font-size:16px;line-height:23px;} .ds-surface>span{color:#BCC7DF;}"
+    },
+    {
+      "name": "Affichage du bateau",
+      "kind": "nav",
+      "refersTo": "view-mode",
+      "description": "Groupe Vue 3D, Plan et Liste avec état sélectionné.",
+      "html": "<div class=\"ds-modes\" role=\"group\" aria-label=\"Affichage du bateau\"><button aria-pressed=\"true\">Vue 3D</button><button aria-pressed=\"false\">Plan</button><button aria-pressed=\"false\">Liste des cabines</button></div>",
+      "css": ".ds-modes{display:inline-flex;padding:3px;background:#101A3A;border:1px solid #7381A0;border-radius:28px;} .ds-modes button{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;border:0;color:#F4F6FC;background:none;border-radius:24px;min-height:48px;min-width:48px;padding:10px 20px;font-size:15px;font-weight:550;white-space:nowrap;cursor:pointer;} .ds-modes button:hover{background:#252B6A;} .ds-modes button[aria-pressed=\"true\"]{background:#FFED00;color:#252B6A;} .ds-modes button:focus-visible{outline:2px solid #FFED00;outline-offset:4px;}"
+    },
+    {
+      "name": "Marqueur de sélection",
+      "kind": "custom",
+      "refersTo": "selected-cabin-tag",
+      "description": "Aperçu HTML du repère 3D : identifiants jaunes à taille stable à l’écran.",
+      "html": "<div class=\"ds-marker\"><button aria-label=\"Voir les cabines sélectionnées 4131 et 4129\">4131 + 4129</button><span aria-hidden=\"true\"></span></div>",
+      "css": ".ds-marker{display:flex;align-items:center;flex-direction:column;width:max-content;} .ds-marker button{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;background:#FFED00;color:#252B6A;border:0;padding:6px 12px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;} .ds-marker button:hover{background:#FFED00;} .ds-marker button:focus-visible{outline:2px solid #FFED00;outline-offset:4px;} .ds-marker span{width:1.5px;height:26px;background:#FFED00;position:relative;} .ds-marker span:after{content:\"\";position:absolute;bottom:-4px;left:-3.25px;width:8px;height:8px;border-radius:50%;background:#FFED00;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Traversée de nuit",
+    "overview": "Le navire blanc et jaune émerge d’une mer bleu nuit. L’interface encadre une exploration réelle et interactive : comprendre un pont, situer une cabine, comparer un groupe et confirmer une sélection. Le jaune relie l’action et sa conséquence visible sur le bateau.\n\nLa direction a été choisie par Mathieu le 9 décembre 2026 et son implémentation web est documentée le 10 décembre 2026. La silhouette reste volontairement stylisée pour la démonstration ; l’image de concept ne promet ni photoréalisme ni relevé du navire réel. Les formulaires partagent la palette et la typographie, avec une densité plus calme que la scène immersive.",
+    "keyCharacteristics": [
+      "Ambiance nocturne web constante, indépendante du thème système.",
+      "Bateau interactif prioritaire, commandes et résumé regroupés.",
+      "Jaune réservé à l’action, au pont actif et aux cabines sélectionnées.",
+      "Typographie système, prix et identifiants faciles à comparer.",
+      "Données provisoires et niveau de validation visibles."
+    ],
+    "rules": [
+      {
+        "name": "Le jaune relie",
+        "body": "L’action principale, le pont actif et la sélection du bateau utilisent le même jaune ; les métadonnées restent secondaires.",
+        "section": "colors"
+      },
+      {
+        "name": "La profondeur explique",
+        "body": "Une transition répond à un changement de pont ou de cadrage ; aucune rotation automatique permanente ne remplace l’exploration du passager.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do conserver une scène 3D interactive et une liste alternative utilisable sans manipulation du bateau.",
+      "Do distinguer consulter une cabine, l’ajouter et valider la sélection.",
+      "Do maintenir le focus visible, les commandes nommées, les états textuels et les instructions de guidage écrites.",
+      "Do respecter la réduction des animations et le rendu à la demande.",
+      "Do garder la provenance des plans, des données fictives et des images ; signaler « Plan de démonstration — disposition à confirmer ».",
+      "Do remplacer les données provisoires à réception des plans officiels sans enfouir les positions du navire dans les composants."
+    ],
+    "donts": [
+      "Don’t présenter la géométrie, les 738 cabines ou les dix ponts de démonstration comme un inventaire officiel confirmé.",
+      "Don’t déduire d’un plan seul une capacité, un équipement, un tarif, une accessibilité ou un passage autorisé.",
+      "Don’t transformer la maquette de concept en image de fond du bateau : le navire du produit reste interactif.",
+      "Don’t annoncer une réservation commerciale, un paiement, un billet officiel ou un itinéraire de sécurité validé.",
+      "Don’t ajouter de localisation automatique ou de QR codes : le départ du guidage reste choisi manuellement.",
+      "Don’t étendre cette refonte aux applications natives ni remplacer leurs conventions de plateforme.",
+      "Don’t annoncer une fluidité ou une accessibilité validée sur des appareils et technologies non testés."
+    ]
+  }
+}
