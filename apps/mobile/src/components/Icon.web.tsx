@@ -15,7 +15,7 @@ const icons = {
   clock: ['clock', 'time-outline'], pin: ['mappin', 'location-outline'], shield: ['checkmark.shield', 'shield-checkmark-outline'],
   mail: ['envelope', 'mail-outline'], lock: ['lock', 'lock-closed-outline'], ticket: ['ticket', 'ticket-outline'],
   pets: ['pawprint', 'paw-outline'], qr: ['qrcode.viewfinder', 'qr-code-outline'], home: ['house', 'home-outline'], key: ['key', 'key-outline'],
-  food: ['fork.knife', 'restaurant-outline'], wifi: ['wifi', 'wifi-outline'], lounge: ['cup.and.saucer', 'cafe-outline'],
+  food: ['fork.knife', 'restaurant-outline'], wifi: ['wifi', 'wifi-outline'], sun: ['sun.max', 'sunny-outline'], cloudSun: ['cloud.sun', 'partly-sunny-outline'], cloud: ['cloud', 'cloudy-outline'], rain: ['cloud.rain', 'rainy-outline'], storm: ['cloud.bolt', 'thunderstorm-outline'], snow: ['snowflake', 'snow-outline'], water: ['drop', 'water-outline'], thermometer: ['thermometer', 'thermometer-outline'], wind: ['wind', 'flag-outline'], waves: ['water.waves', 'boat-outline'], lounge: ['cup.and.saucer', 'cafe-outline'],
   exit: ['rectangle.portrait.and.arrow.right', 'exit-outline'], compass: ['location.north', 'compass-outline'],
 } as const;
 export type IconName = keyof typeof icons;

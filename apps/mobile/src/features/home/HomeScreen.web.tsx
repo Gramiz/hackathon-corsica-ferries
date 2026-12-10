@@ -4,6 +4,7 @@ import { cabins as catalog, describeCabinTypes, firstNameOf, maxGroupMembers, ty
 import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
+import { MarineWeatherCard } from '../weather/MarineWeatherCard';
 import { ServicesCard } from '../services/ServicesCard';
 import { checkInKey, type CheckInSummary } from '../checkin/CheckedInScreen.web';
 import './home.css';
@@ -55,6 +56,7 @@ export default function HomeScreen() {
       <div className="home-side">
         <CabinCard view={view} />
         <GroupCard view={view} />
+        <MarineWeatherCard sailing={view.sailing} />
       </div>
     </div>}
     <DemoSwitcher />
