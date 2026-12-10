@@ -2,7 +2,8 @@ import React, { Component, Suspense, lazy, useEffect, useLayoutEffect, useMemo, 
 import { AccessibilityInfo } from 'react-native';
 import { router } from 'expo-router';
 import {
-  cabins as planCabins, contextSelectionIssue, initialsOf, proposeNeighbourCabins, shipDecks,
+  cabins as planCabins, cabinTypeKey, cabinTypeLabel, contextSelectionIssue, countCabinTypes, describeCabinTypes, initialsOf, proposeNeighbourCabins, proposeTypedNeighbours, shipDecks,
+  type CabinTypeKey,
   type CabinSelectionResult, type NeighbourProposal, type SelectionMember, type ShipDeckId,
 } from '@corsica/shared';
 import { useBoat } from '../../lib/boat-context';
@@ -41,8 +42,6 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   const [mode, setMode] = useState<'3d' | '2d'>('3d');
   const [deckId, setDeckId] = useState<ShipDeckId>('5');
   const [exploded, setExploded] = useState(false);
-  const [pmrOnly, setPmrOnly] = useState(false);
-  const [seaView, setSeaView] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [validating, setValidating] = useState(false);
@@ -65,8 +64,10 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   const readOnly = !!context?.readOnly;
   const group = context?.mode === 'group';
   const required = context?.requiredCabinCount ?? 0;
-  const accessibleRequired = !!context?.accessibleRequired;
-  useEffect(() => { if (accessibleRequired) setPmrOnly(true); }, [accessibleRequired, context?.contextId]);
+  // Types de cabine enregistrés au billet (hublot, PMR) : le plan ne propose que ceux-là.
+  const types = useMemo(() => context?.cabinTypes ?? [], [context]);
+  const wanted = useMemo(() => countCabinTypes(types), [types]);
+  const typed = !readOnly && required > 0 && types.length === required;
   // Ouvre le pont des cabines déjà choisies (ou de celles des proches).
   useEffect(() => {
     if (!context) return;
@@ -102,7 +103,9 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   const selectedSet = useMemo(() => new Set(shown), [shown]);
   const occupiedList = useMemo(() => catalog.filter(cabin => !available.has(cabin.id) && !selectedSet.has(cabin.id) && !relatives.has(cabin.id)).map(cabin => cabin.id), [catalog, available, selectedSet, relatives]);
   const occupied = useMemo(() => new Set(occupiedList), [occupiedList]);
-  const compatibleList = useMemo(() => catalog.filter(cabin => (!pmrOnly || cabin.accessible) && (!seaView || cabin.window)).map(cabin => cabin.id), [catalog, pmrOnly, seaView]);
+  const compatibleList = useMemo(() => catalog.filter(cabin => !typed || wanted.has(cabinTypeKey(cabin))).map(cabin => cabin.id), [catalog, typed, wanted]);
+  const chosenOf = (key: CabinTypeKey) => selectedCabinsOf(key).length;
+  function selectedCabinsOf(key: CabinTypeKey) { return catalog.filter(cabin => selected.includes(cabin.id) && cabinTypeKey(cabin) === key); }
   const compatible = useMemo(() => new Set(compatibleList), [compatibleList]);
   const highlightSet = useMemo(() => new Set(candidates.filter(id => available.has(id) && !selectedSet.has(id))), [candidates, available, selectedSet]);
   const relativesRecord = useMemo(() => Object.fromEntries(relatives), [relatives]);
@@ -126,8 +129,10 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
     if (selected.includes(id)) { setSelected(ids => ids.filter(item => item !== id)); say(`Cabine ${id} retirée de votre sélection.`); return; }
     if (relatives.has(id)) { say(`Cabine ${id} : déjà attribuée à ${owners.get(id)}.`); return; }
     if (!available.has(id)) { say(`La cabine ${id} est déjà réservée.`); return; }
-    if (!compatible.has(id)) { say(`La cabine ${id} ne correspond pas à vos filtres (${[pmrOnly && 'PMR', seaView && 'vue mer'].filter(Boolean).join(', ')}).`); return; }
     if (!required) { say('Ce billet ne comprend pas de cabine à choisir.'); return; }
+    const key = cabinTypeKey(cabin);
+    if (!compatible.has(id)) { say(`La cabine ${id} est ${cabinTypeLabel(key)} : votre billet prévoit ${describeCabinTypes(types)}.`); return; }
+    if (typed && chosenOf(key) >= (wanted.get(key) ?? 0)) { const count = wanted.get(key) ?? 0; say(`Vous avez déjà ${count > 1 ? `vos ${count} cabines` : 'votre cabine'} ${cabinTypeLabel(key, count)}. Retirez-en une pour la remplacer.`); return; }
     if (selected.length >= required) { say(`Vous avez déjà choisi ${plural(required, 'cabine')}. Retirez-en une pour la remplacer.`); return; }
     setSelected(ids => [...ids, id]);
     say(`Cabine ${id} ajoutée : ${selected.length + 1} / ${required}.`);
@@ -147,12 +152,13 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
     if (!context) return;
     let ids = proposal.filter(id => available.has(id));
     if (group || !ids.length) {
+      // Voisines des proches, en respectant le type de chaque cabine du billet.
       const anchors = [...relatives.keys()];
-      const result = proposeNeighbourCabins(anchors, required, context.availableCabinIds.filter(id => !relatives.has(id)), catalog);
+      const free = context.availableCabinIds.filter(id => !relatives.has(id));
+      const result = typed ? proposeTypedNeighbours(anchors, types, free, catalog) : proposeNeighbourCabins(anchors, required, free, catalog);
       ids = result.proposal; setCandidates(result.candidates);
     }
     if (!ids.length) { say('Aucune cabine voisine libre : choisissez sur le plan.'); return; }
-    if (ids.some(id => !compatible.has(id))) { setPmrOnly(false); setSeaView(false); }
     setSelected(ids.slice(0, required));
     const first = planCabins.find(cabin => cabin.id === ids[0]);
     if (first) changeDeck(String(first.deck) as ShipDeckId);
@@ -209,11 +215,19 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
         <div className="cs-panel-head">
           <button className="cf-link cf-link--quiet cs-back" onClick={back}><Icon name="back" size={16} color="currentColor" />Mon billet</button>
           <h1>{readOnly ? 'Les cabines du groupe' : 'Choisissez vos cabines'}</h1>
+          {typed && <p className="cs-booked">Votre billet prévoit {describeCabinTypes(types)}. Choisissez leurs numéros sur le plan.</p>}
           {sailing && <div className="cs-route">{sailing.departure} <Icon name="arrow" size={14} color="currentColor" /> {sailing.arrival} · {sailing.vesselName}</div>}
         </div>
         {readOnly && <div className="cs-note cs-note--group"><Icon name="people" size={18} color="currentColor" />{groupMembers.find(member => member.captain)?.holderName ?? 'Le capitaine'} choisit les cabines pour tout le groupe. Vous consultez le plan.</div>}
         {!readOnly && required === 0 && <p className="cs-note">Ce billet ne comprend pas de cabine à choisir. Vous pouvez explorer le navire.</p>}
         {counter}
+        {typed && <ul className="cs-types" aria-label="Cabines prévues à votre billet">{[...wanted].map(([key, count]) => {
+          const done = chosenOf(key);
+          return <li key={key} className={done >= count ? 'is-done' : ''}>
+            <Icon name={key.startsWith('pmr') ? 'access' : key === 'hublot' ? 'window' : 'bed'} size={16} color="currentColor" />
+            <span>{count > 1 ? 'Cabines' : 'Cabine'} {cabinTypeLabel(key, count)}</span><strong>{done} / {count}</strong>
+          </li>;
+        })}</ul>}
         {pills}
         {issue && selected.length === required && <p className="cs-note cs-note--warn" role="status">{issue}</p>}
         {!!message && <p className="cs-message" role="status">{message}</p>}
@@ -246,14 +260,10 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
             <button aria-pressed={mode === '3d'} onClick={() => showMode('3d')}>Vue 3D</button>
             <button aria-pressed={mode === '2d'} onClick={() => showMode('2d')}>Plan 2D</button>
           </div>
-          <div className="cs-chips" role="group" aria-label="Filtres">
-            <button className="cs-chip cs-chip--pmr" aria-pressed={pmrOnly} onClick={() => setPmrOnly(value => !value)}><Icon name="access" size={16} color="currentColor" />PMR</button>
-            <button className="cs-chip" aria-pressed={seaView} onClick={() => setSeaView(value => !value)}><Icon name="window" size={16} color="currentColor" />Vue mer</button>
-          </div>
         </div>
         {(boatError) && <p className="cs-connection" role="status">Disponibilités à actualiser · <button onClick={() => void refreshBoat()}>Réessayer</button></p>}
 
-        <Legend highlight={highlightSet.size > 0} />
+        <Legend highlight={highlightSet.size > 0} typed={typed} />
         <div className="cs-tools" role="group" aria-label="Commandes du plan">
           {mode === '3d' ? <>
             <button className="cs-tool" aria-label={exploded ? 'Rapprocher les ponts' : 'Écarter les ponts'} aria-pressed={exploded} onClick={() => setExploded(value => !value)}><Icon name="layers" size={20} color="currentColor" /></button>
@@ -286,7 +296,7 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
 }
 
 function CabinDetail({ cabin, state, owner, readOnly, onToggle, onClose }: { cabin: (typeof planCabins)[number]; state: ReturnType<typeof cabinState>; owner?: string; readOnly: boolean; onToggle: () => void; onClose: () => void }) {
-  const status = { selected: 'Dans votre sélection', group: owner ? `Cabine de ${owner}` : 'Cabine d’un proche', taken: 'Déjà réservée', filtered: 'Hors de vos filtres', pmr: 'Libre · adaptée PMR', free: 'Libre' }[state];
+  const status = { selected: 'Dans votre sélection', group: owner ? `Cabine de ${owner}` : 'Cabine d’un proche', taken: 'Déjà réservée', filtered: 'Pas du type prévu à votre billet', pmr: 'Libre · adaptée PMR', free: 'Libre' }[state];
   return <section className="cs-detail" aria-label={`Cabine ${cabin.id}`}>
     <div className="cs-detail-head"><span className={`cs-swatch cs-swatch--${state}`} aria-hidden="true" /><h2>Cabine {cabin.id}</h2><button className="cs-tool cs-tool--flat" aria-label="Fermer la fiche" onClick={onClose}><Icon name="close" size={18} color="currentColor" /></button></div>
     <p>Pont {cabin.deck} · {cabin.capacity} couchages · {cabin.window ? 'avec hublot' : 'intérieure'}{cabin.accessible ? ' · adaptée PMR' : ''}</p>
@@ -334,8 +344,9 @@ function TogetherBlock({ contextMode, readOnly, members, reservationRef, require
   </section>;
 }
 
-function Legend({ highlight }: { highlight: boolean }) {
-  const items: [string, string][] = [['free', 'Libre'], ['selected', 'Votre choix'], ['pmr', 'PMR'], ['taken', 'Réservée'], ['group', 'Vos proches'], ...(highlight ? [['pulse', 'Voisine proposée'] as [string, string]] : [])];
+function Legend({ highlight, typed }: { highlight: boolean; typed: boolean }) {
+  const items: [string, string][] = [['free', 'Libre'], ['selected', 'Votre choix'], ['pmr', 'PMR'], ['taken', 'Réservée'], ['group', 'Vos proches'],
+    ...(typed ? [['filtered', 'Autre type'] as [string, string]] : []), ...(highlight ? [['pulse', 'Voisine proposée'] as [string, string]] : [])];
   return <ul className="cs-legend" aria-label="Légende">{items.map(([key, label]) => <li key={key}><span className={`cs-swatch cs-swatch--${key}`} aria-hidden="true" />{label}</li>)}</ul>;
 }
 

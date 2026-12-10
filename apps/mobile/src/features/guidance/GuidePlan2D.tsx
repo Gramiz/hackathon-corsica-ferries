@@ -74,7 +74,12 @@ export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, f
           {cabin.id === targetCabin && <text x={cabin.x + cabin.width / 2} y={cabin.y + cabin.height / 2 + .2} className="plan-number" transform={upright(cabin.x + cabin.width / 2, cabin.y + cabin.height / 2)}>{cabin.id}</text>}
         </g>)}
         {deckPois.map(poi => <g key={poi.id} className="gd-poi" transform={`translate(${poi.x} ${poi.y})`}>
-          <circle r={3.4} /><text y={-6} className="gd-poi-label" transform={upright(0, 0)}>{poi.shortLabel}</text>
+          <circle r={7} className="gd-poi-hit" /><circle r={3.4} />
+          {/* Bulle du nom, affichée au survol : pilule arrondie, pointe vers le lieu. */}
+          <g className="gd-poi-tag" transform={upright(0, 0)}>
+            <path d={tagPath(poi.shortLabel.length * 2.55 + 7)} />
+            <text y={-7.2} className="gd-poi-label">{poi.shortLabel}</text>
+          </g>
         </g>)}
         {guide.route.length > 1 && <>
           <path d={routePath} className="gd-route-shadow" transform="translate(1.2 1.8)" />
@@ -92,4 +97,9 @@ export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, f
       </g>
     </svg>
   </div>;
+}
+/** Pilule arrondie de largeur w au-dessus du point, avec une pointe vers lui. */
+function tagPath(w: number) {
+  const h = 7.4; const r = h / 2; const bottom = -5; const top = bottom - h;
+  return `M ${-w / 2 + r} ${top} H ${w / 2 - r} A ${r} ${r} 0 0 1 ${w / 2 - r} ${bottom} H 1.8 L 0 ${bottom + 2} L -1.8 ${bottom} H ${-w / 2 + r} A ${r} ${r} 0 0 1 ${-w / 2 + r} ${top} Z`;
 }

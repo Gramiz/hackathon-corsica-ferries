@@ -70,6 +70,7 @@ test('le billet expose la traversée, les voyageurs, le véhicule et les cabines
   assert.equal(family.reservation.holderName, 'Mathieu Rossi');
   assert.equal(family.reservation.passengers.length, 6);
   assert.equal(family.reservation.cabinCount, 2);
+  assert.deepEqual(family.reservation.cabinTypes, [{ window: true, accessible: false }, { window: false, accessible: false }]);
   assert.equal(family.sailing.departure, 'Toulon');
   assert.ok(family.reservation.vehicle);
   assert.deepEqual(family.cabins, []);
@@ -81,20 +82,24 @@ test('le billet expose la traversée, les voyageurs, le véhicule et les cabines
 test('la validation enregistre en base, remplace l’ancien choix et persiste au rechargement', async () => {
   const first = await context('DEMO-FAMILLE-001');
   assert.equal(first.requiredCabinCount, 2);
+  assert.equal(first.cabinTypes.length, 2, 'types du billet transmis au plan');
+  const wrongType = await post('/selection/validate', { contextId: first.contextId, cabinIds: ['5212', '5218'] });
+  assert.equal(wrongType.statusCode, 400);
+  assert.match(wrongType.json().message, /Il manque 1 cabine avec hublot/);
   assert.ok(!first.availableCabinIds.includes('5214'), 'cabine de Julie indisponible');
   assert.ok(!first.availableCabinIds.includes('5109'));
-  const recorded = await post('/selection/validate', { contextId: first.contextId, cabinIds: ['5212', '5218'] });
+  const recorded = await post('/selection/validate', { contextId: first.contextId, cabinIds: ['5212', '5920'] });
   assert.equal(recorded.statusCode, 200, recorded.body);
   assert.equal(recorded.json().status, 'recorded');
   const view = (await get('/reservations/DEMO-FAMILLE-001')).json();
-  assert.deepEqual(view.cabins.map((cabin: { id: string }) => cabin.id), ['5212', '5218']);
+  assert.deepEqual(view.cabins.map((cabin: { id: string }) => cabin.id), ['5212', '5920']);
   const state = (await app.inject({ url: '/state', headers: { ...auth(), 'x-sailing-id': first.journey.sailing.id } })).json();
   assert.ok(state.occupiedCabinIds.includes('5212'));
   const again = await context('DEMO-FAMILLE-001');
-  assert.deepEqual(again.currentCabinIds.sort(), ['5212', '5218']);
+  assert.deepEqual(again.currentCabinIds.sort(), ['5212', '5920']);
   assert.ok(again.availableCabinIds.includes('5212'), 'ses propres cabines restent modifiables');
-  assert.equal((await post('/selection/validate', { contextId: again.contextId, cabinIds: ['5212', '5220'] })).statusCode, 200);
-  assert.deepEqual((await pool.query('SELECT cabin_id FROM reservation_cabins WHERE reservation_ref = $1 ORDER BY cabin_id', ['DEMO-FAMILLE-001'])).rows.map(row => row.cabin_id), ['5212', '5220']);
+  assert.equal((await post('/selection/validate', { contextId: again.contextId, cabinIds: ['5212', '5918'] })).statusCode, 200);
+  assert.deepEqual((await pool.query('SELECT cabin_id FROM reservation_cabins WHERE reservation_ref = $1 ORDER BY cabin_id', ['DEMO-FAMILLE-001'])).rows.map(row => row.cabin_id), ['5212', '5918']);
 });
 test('deux dossiers sur la même cabine : un seul enregistrement, l’autre reçoit 409', async () => {
   const [a, b] = await Promise.all([context('DEMO-DUO-001'), context('DEMO-AMIS-001')]);
@@ -122,15 +127,15 @@ test('cas Julie : propositions voisines, lien enregistré et « à côté de »'
   assert.equal(proposal.statusCode, 200, proposal.body);
   assert.equal(proposal.json().linked.holderName, 'Julie M.');
   assert.deepEqual(proposal.json().linked.cabinIds, ['5214', '5216']);
-  assert.deepEqual(proposal.json().proposal, ['5212', '5218']);
+  assert.deepEqual(proposal.json().proposal, ['5116', '5212'], 'une cabine à hublot et une intérieure, au plus près de Julie');
   assert.equal((await get('/selection/neighbours?ref=DEMO-FAMILLE-001&linked=DEMO-AUTRE-001')).statusCode, 422);
   assert.equal((await get('/selection/neighbours?ref=DEMO-FAMILLE-001&linked=DEMO-FAMILLE-001')).statusCode, 400);
   assert.equal((await get('/selection/neighbours?ref=DEMO-FAMILLE-001&linked=NOPE-1')).statusCode, 404);
   const family = await context('DEMO-FAMILLE-001');
-  assert.equal((await post('/selection/validate', { contextId: family.contextId, cabinIds: ['5212', '5218'], linkedRef: 'DEMO-JULIE-001' })).statusCode, 200);
+  assert.equal((await post('/selection/validate', { contextId: family.contextId, cabinIds: ['5212', '5116'], linkedRef: 'DEMO-JULIE-001' })).statusCode, 200);
   const view = (await get('/reservations/DEMO-FAMILLE-001')).json();
   assert.equal(view.linked.ref, 'DEMO-JULIE-001');
-  assert.ok(view.cabins.every((cabin: { besideNames: string[] }) => cabin.besideNames.includes('Julie M.')));
+  assert.ok(view.cabins.find((cabin: { id: string }) => cabin.id === '5212').besideNames.includes('Julie M.'));
 });
 test('groupe : code partagé, autre traversée refusée, quatre dossiers au maximum', async () => {
   const created = await post('/groups', { ref: 'DEMO-FAMILLE-001' });
@@ -162,11 +167,11 @@ test('groupe : répartition automatique, capitaine d’abord, cabine PMR au doss
   assert.equal(captain.requiredCabinCount, 3, '2 (famille) + 1 (PMR) ; les 2 cabines de Julie sont fixes');
   assert.deepEqual(captain.fixedCabinIds.sort(), ['5214', '5216']);
   assert.equal((await post('/selection/validate', { contextId: captain.contextId, cabinIds: ['5105', '5107', '5111'] })).statusCode, 400, 'PMR obligatoire');
-  const recorded = await post('/selection/validate', { contextId: captain.contextId, cabinIds: ['5105', '5101', '5107'] });
+  const recorded = await post('/selection/validate', { contextId: captain.contextId, cabinIds: ['5105', '5101', '5920'] });
   assert.equal(recorded.statusCode, 200, recorded.body);
   const byRef = Object.fromEntries(recorded.json().assignments.map((item: { ref: string; cabinIds: string[] }) => [item.ref, item.cabinIds]));
   assert.deepEqual(byRef['DEMO-PMR-001'], ['5101']);
-  assert.deepEqual(byRef['DEMO-FAMILLE-001'].sort(), ['5105', '5107']);
+  assert.deepEqual(byRef['DEMO-FAMILLE-001'].sort(), ['5105', '5920']);
   const pmr = (await get('/reservations/DEMO-PMR-001')).json();
   assert.equal(pmr.role, 'member');
   assert.deepEqual(pmr.cabins.map((cabin: { id: string; chosenByName: string }) => [cabin.id, cabin.chosenByName]), [['5101', 'Mathieu R.']]);

@@ -1,5 +1,6 @@
 import type { Deck } from './models';
 import type { JourneySearch, Sailing, VehicleType } from './journey';
+import type { CabinType } from './cabin-types';
 
 // Dossier tel que le moteur de réservation (simulé ici) le connaît. Le module de choix
 // de cabines ne vend rien : il lit le dossier et enregistre les numéros choisis.
@@ -14,6 +15,8 @@ export interface Reservation {
   vehicle: ReservationVehicle | null;
   /** Nombre de cabines prévues au billet : 0 (aucune) à 4. */
   cabinCount: number;
+  /** Type de chaque cabine prévue (hublot, PMR) : le numéro est choisi ensuite sur le plan. */
+  cabinTypes: CabinType[];
   accessible: boolean;
   bookedAt: string;
 }
@@ -33,6 +36,7 @@ export interface GroupMember {
   holderName: string;
   initials: string;
   cabinCount: number;
+  cabinTypes: CabinType[];
   passengerCount: number;
   accessible: boolean;
   joinedAt: string;

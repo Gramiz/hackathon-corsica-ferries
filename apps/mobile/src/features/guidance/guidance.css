@@ -57,7 +57,13 @@
 .gd-cabin rect { fill:#F4F6FA; stroke:#DCE0EA; stroke-width:.5; }
 .gd-cabin--target rect { fill:var(--cf-yellow); stroke:var(--cf-navy); stroke-width:1.2; }
 .gd-poi circle { fill:#FFFFFF; stroke:var(--cf-muted); stroke-width:1; }
-.gd-poi-label { font-size:4.6px; font-weight:700; fill:var(--cf-muted); text-anchor:middle; pointer-events:none; }
+.gd-poi-label { font-size:4.4px; font-weight:800; fill:var(--cf-navy); text-anchor:middle; pointer-events:none; }
+/* Nom du lieu seulement au survol, dans une bulle arrondie. */
+.gd-poi { cursor:default; }
+.gd-poi .gd-poi-hit { fill:transparent; stroke:none; }
+.gd-poi-tag { opacity:0; pointer-events:none; transition:opacity .15s; }
+.gd-poi-tag path { fill:#FFFFFF; stroke:var(--cf-muted); stroke-width:.5; filter:drop-shadow(.6px 1px 1px rgba(32,38,79,.22)); }
+.gd-poi:hover .gd-poi-tag { opacity:1; }
 .gd-route-shadow { fill:none; stroke:rgba(11,16,48,.22); stroke-width:6.4; stroke-linecap:round; stroke-linejoin:round; }
 .gd-route-edge { fill:none; stroke:#FFFFFF; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
 .gd-route { fill:none; stroke:var(--cf-navy); stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; }

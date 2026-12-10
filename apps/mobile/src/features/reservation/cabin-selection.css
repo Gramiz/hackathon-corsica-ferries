@@ -15,6 +15,12 @@
 .cs-counter-text { flex:1; display:flex; flex-direction:column; gap:8px; font-size:13px; font-weight:600; color:var(--cf-muted); }
 .cs-progress { height:6px; border-radius:3px; background:#DDE1EC; overflow:hidden; }
 .cs-progress span { display:block; height:100%; background:var(--cf-navy); border-radius:3px; transition:width .35s cubic-bezier(.2,.8,.2,1); }
+.cs-booked { margin:2px 0 0; font-size:14px; line-height:1.45; color:var(--cf-navy); }
+.cs-types { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.cs-types li { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:12px; border:1.5px dashed #C9CEDB; font-size:14px; font-weight:600; color:var(--cf-navy); }
+.cs-types li span { flex:1; }
+.cs-types li strong { font-variant-numeric:tabular-nums; }
+.cs-types li.is-done { border-style:solid; border-color:#E8C900; background:#FFF8C2; }
 .cs-pills { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
 .cs-pills li { display:flex; align-items:stretch; border-radius:10px; background:var(--cf-yellow); border:2px solid var(--cf-navy); overflow:hidden; animation:cs-pop .3s cubic-bezier(.2,.8,.2,1) both; }
 .cs-pills li button { border:0; background:none; color:var(--cf-navy); cursor:pointer; }

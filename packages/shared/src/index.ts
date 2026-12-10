@@ -10,6 +10,7 @@ export * from './plan-import';
 export * from './vessel-plan';
 export * from './reservation';
 export * from './cabin-neighbours';
+export * from './cabin-types';
 export * from './ship-garage';
 export * from './ship-structure';
 export * from './ship-stairs';

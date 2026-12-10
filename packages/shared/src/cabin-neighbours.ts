@@ -79,6 +79,8 @@ export interface DistributionMember {
   accessible: boolean;
   /** Le dossier a déjà une cabine adaptée (choisie par lui-même, fixe). */
   hasAccessibleCabin?: boolean;
+  /** Types prévus au billet (hublot, PMR) : chaque cabine attribuée en reprend un. */
+  types?: readonly { window: boolean; accessible: boolean }[];
 }
 export type Distribution = { ok: true; assignments: { ref: string; cabinIds: string[] }[] } | { ok: false; issue: string };
 
@@ -96,8 +98,21 @@ export function distributeCabins(members: readonly DistributionMember[], chosenI
   if (total !== pool.length) return { ok: false, issue: `Choisissez exactement ${total} cabine${total > 1 ? 's' : ''} pour le groupe.` };
   const assigned = new Map(members.map(member => [member.ref, [] as Cabin[]]));
   const take = (cabin: Cabin, ref: string) => { pool.splice(pool.indexOf(cabin), 1); assigned.get(ref)!.push(cabin); };
+  const kind = (type: { window: boolean; accessible: boolean }) => `${type.accessible}:${type.window}`;
+  const nearest = (mine: Cabin[], options: Cabin[]) => mine.length
+    ? [...options].sort((a, b) => Math.min(...mine.map(cabin => (cabin.deck === a.deck ? 0 : 1e4) + distance(cabin, a))) - Math.min(...mine.map(cabin => (cabin.deck === b.deck ? 0 : 1e4) + distance(cabin, b))) || a.id.localeCompare(b.id))[0]
+    : options[0];
   for (const member of members) {
-    if (!member.accessible || member.hasAccessibleCabin || member.quota < 1) continue;
+    if (!member.types) continue;
+    // Types du billet : les cabines PMR d'abord, puis au plus près des cabines déjà attribuées.
+    for (const type of [...member.types].sort((a, b) => Number(b.accessible) - Number(a.accessible))) {
+      const next = nearest(assigned.get(member.ref)!, pool.filter(cabin => kind(cabin) === kind(type)));
+      if (!next) return { ok: false, issue: 'Les cabines choisies ne correspondent pas aux types prévus aux billets du groupe.' };
+      take(next, member.ref);
+    }
+  }
+  for (const member of members) {
+    if (member.types || !member.accessible || member.hasAccessibleCabin || member.quota < 1) continue;
     const adapted = pool.find(cabin => cabin.accessible);
     if (!adapted) return { ok: false, issue: 'Une cabine adaptée (PMR) doit être choisie pour le dossier qui en a besoin.' };
     take(adapted, member.ref);
@@ -105,9 +120,7 @@ export function distributeCabins(members: readonly DistributionMember[], chosenI
   for (const member of members) {
     const mine = assigned.get(member.ref)!;
     while (mine.length < member.quota) {
-      const next = mine.length
-        ? [...pool].sort((a, b) => Math.min(...mine.map(cabin => (cabin.deck === a.deck ? 0 : 1e4) + distance(cabin, a))) - Math.min(...mine.map(cabin => (cabin.deck === b.deck ? 0 : 1e4) + distance(cabin, b))) || a.id.localeCompare(b.id))[0]
-        : pool[0];
+      const next = nearest(mine, pool);
       if (!next) return { ok: false, issue: 'Répartition impossible : il manque des cabines.' };
       take(next, member.ref);
     }
