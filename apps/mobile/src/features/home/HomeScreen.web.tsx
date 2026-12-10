@@ -4,6 +4,7 @@ import { cabins as catalog, describeCabinTypes, firstNameOf, maxGroupMembers, ty
 import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
+import { ServicesCard } from '../services/ServicesCard';
 import { checkInKey, type CheckInSummary } from '../checkin/CheckedInScreen.web';
 import './home.css';
 
@@ -47,7 +48,10 @@ export default function HomeScreen() {
     {error && !view && <div className="home-card home-error" role="alert"><p>{error}</p><button className="cf-btn" onClick={() => void trip.refresh()}>Réessayer</button></div>}
     {!view && loading && <div className="home-grid" aria-busy="true"><div className="home-card home-skeleton" style={{ minHeight: 360 }} /><div className="home-side"><div className="home-card home-skeleton" style={{ minHeight: 220 }} /><div className="home-card home-skeleton" style={{ minHeight: 220 }} /></div></div>}
     {view && <div className="home-grid">
-      <BoardingPass view={view} />
+      <div className="home-main">
+        <BoardingPass view={view} />
+        <ServicesCard view={view} />
+      </div>
       <div className="home-side">
         <CabinCard view={view} />
         <GroupCard view={view} />

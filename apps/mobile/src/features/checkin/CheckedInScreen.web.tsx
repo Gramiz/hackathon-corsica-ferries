@@ -22,7 +22,7 @@ export default function CheckedInScreen() {
       <div className="checkin-badge" aria-hidden="true">
         <svg viewBox="0 0 52 52"><circle className="checkin-circle" cx="26" cy="26" r="24" /><path className="checkin-tick" d="M 15 27 L 23 35 L 38 18" /></svg>
       </div>
-      <p className="checkin-kicker">corsica ferries</p>
+      <div className="checkin-logo"><img src="/images/logo-corsica-ferries-detoure.png" alt="Corsica Ferries" width={526} height={157} /></div>
       <h1>Vous êtes enregistré{summary?.firstName ? `, ${summary.firstName}` : ''}</h1>
       <p className="checkin-text">Votre enregistrement est confirmé et votre session est terminée. Il n’y a plus rien à faire : présentez-vous au port avec votre carte d’embarquement.</p>
       {summary && <dl className="checkin-facts">
