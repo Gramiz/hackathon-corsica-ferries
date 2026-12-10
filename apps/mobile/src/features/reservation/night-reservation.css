@@ -2,7 +2,7 @@
 .night-voyage button,.night-empty button { font-family:inherit; cursor:pointer; }
 .night-voyage button:disabled { opacity:.4; cursor:default; }
 .night-voyage button:focus-visible,.night-voyage a:focus-visible { outline:2px solid #FFED00; outline-offset:4px; }
-.night-ocean { position:absolute; inset:0; z-index:-1; background-image:url('/assets/sea-night.png'); background-size:cover; background-position:center; opacity:.65; pointer-events:none; }
+.night-ocean { position:absolute; inset:0; z-index:-1; background-image:url('/images/sea-night.png'); background-size:cover; background-position:center; opacity:.65; pointer-events:none; }
 .night-scene { position:absolute; inset:0; display:flex; }
 .night-header { position:absolute; top:0; left:0; right:0; min-height:96px; padding:24px 36px; display:flex; align-items:center; gap:28px; pointer-events:none; }
 .night-header>* { pointer-events:auto; }

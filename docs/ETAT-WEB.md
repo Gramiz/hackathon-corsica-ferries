@@ -1,6 +1,12 @@
-# Navire interactif — état au 9 décembre 2026
+# Navire interactif — état au 10 décembre 2026
 
 Le sujet officiel demande une application web : choisir sa cabine lors de la réservation et se repérer à bord. Le web est désormais le livrable principal. Les projets iOS et Android restent dans le socle commun ; aucun simulateur n’est nécessaire pour développer le site.
+
+## Refonte Traversée de nuit
+
+La troisième maquette choisie par Mathieu est maintenant appliquée à l’écran web du bateau : palette nocturne, coque blanche et jaune, cabines ouvertes, éclairage léger, résumé à gauche et sélecteur de ponts à droite sur ordinateur. Sur téléphone, la sélection apparaît dans une fiche inférieure. Un repère jaune portant les identifiants sélectionnés relie la proposition au navire.
+
+La scène reste interactive et utilise les données de démonstration en attendant les plans officiels. Le fond marin est une texture générée dont la provenance figure dans `apps/mobile/public/images/SOURCES.md`. La revue visuelle et les limites sont consignées dans [design-qa.md](../design-qa.md).
 
 ## Fonctionnel
 
@@ -27,9 +33,9 @@ Le scénario est une simulation d’intégration. Aucun système officiel Corsic
 
 - TypeScript sur les trois workspaces.
 - 11 tests partagés : propositions, routage et contrat de sélection.
-- 5 tests de caméra : ancrage zoom/rotation, cadrage des fiches et panneau bureau.
+- 6 tests de caméra : ancrage zoom/rotation, cadrage des fiches et panneau bureau.
 - 9 tests API avec PostgreSQL dans un schéma temporaire isolé : disponibilité concurrente, rôles, sélection sans réservation, prix serveur, événements et CORS.
-- Parcours navigateur Chromium : propositions pour six voyageurs, retour de sélection validée à 123 €, récapitulatif à 326 €, commandes souris/clavier et consultation de lieux. Formats 1440 × 1000 et 390 × 844, sans débordement horizontal observé.
+- Parcours navigateur Chromium : propositions pour six voyageurs, retour de sélection validée à 123 €, récapitulatif à 326 €, commandes souris/clavier et consultation de lieux. La refonte a été contrôlée aux formats 1488 × 1058, 390 × 844 et 576 × 725, sans débordement horizontal observé.
 - Export web statique ; les captures et journaux de travail restent dans `tmp/`, ignoré par Git.
 
 ## Suite prévue
