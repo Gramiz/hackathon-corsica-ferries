@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 export default function WebNavigation() {
   const c=useColors(); const path=usePathname(); const { width }=useWindowDimensions();
   return <View style={{ flex: 1,backgroundColor: c.background }}>
-    <View style={{ backgroundColor: c.surface,borderBottomWidth: 1,borderColor: c.line,paddingHorizontal: width>900 ? 36 : 16,paddingVertical: 12,gap: 8 }}>
+    <View style={{ backgroundColor: c.nav,borderBottomWidth: 1,borderColor: c.line,paddingHorizontal: width>900 ? 36 : 16,paddingVertical: 12,gap: 8 }}>
       <View style={{ flexDirection: 'row',alignItems: 'center',justifyContent: 'space-between',gap: 16,flexWrap: 'wrap' }}>
         <Link href="/" asChild><Pressable accessibilityRole="link" style={{ minHeight: 44,flexDirection: 'row',gap: 10,alignItems: 'center' }}><Icon name="ferry" color={c.primary} size={26} /><Text style={{ color: c.ink,fontSize: 21,fontWeight: '700' }}>Corsica Ferries</Text></Pressable></Link>
         <View accessibilityRole="navigation" style={{ flexDirection: 'row',flexWrap: 'wrap',gap: width>900 ? 20 : 6 }}>

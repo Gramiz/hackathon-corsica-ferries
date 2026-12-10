@@ -1,10 +1,11 @@
 html,body,#root { height:100%; margin:0; }
-html { color-scheme:dark; }
-body { background:#101A3A; color:#F4F6FC; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:#536080 #101A3A; }
+html { color-scheme:light; }
+body { background:#F5F5F7; color:#252B6A; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:#B9C0D8 #F5F5F7; }
 ::selection { background:#FFED00; color:#252B6A; }
-input,textarea { caret-color:#FFED00; accent-color:#FFED00; }
+input,textarea { caret-color:#252B6A; accent-color:#252B6A; }
 button,[role="button"],a { -webkit-tap-highlight-color:transparent; }
 a { text-underline-offset:3px; }
-button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-visible { outline:2px solid #FFED00; outline-offset:3px; }
+button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-visible { outline:2px solid #252B6A; outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; } }
+@media(prefers-reduced-motion:no-preference) { [role="button"],[role="link"],[role="radio"] { transition:background-color .2s ease-out,color .2s ease-out,box-shadow .2s ease-out,transform .2s cubic-bezier(.2,.8,.2,1); } }
