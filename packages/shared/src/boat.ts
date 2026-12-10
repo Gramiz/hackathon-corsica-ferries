@@ -5,11 +5,13 @@ import { cabinLayout } from './ship-layout';
 export const boat = {
   id: 'mega-serena', name: 'Mega Serena', voyage: 'Toulon → Bastia',
   date: 'Traversée de démonstration', viewBox: '0 0 1040 190',
-  planSource: 'Plans Mega Serena (coque, ponts 7, 8, 11) · cabines des ponts 4 à 6 : relevé de démonstration issu du plan public Mega Regina (22 avril 2022)',
+  planSource: 'Plans Mega Serena (coque, ponts 7, 8, 11, cabines des ponts 7 et 8) · cabines des ponts 4 à 6 : relevé de démonstration issu du plan public Mega Regina (22 avril 2022)',
 };
 export const nodes: RouteNode[] = [];
 export const edges: RouteEdge[] = [];
 export const decks: Deck[] = [4, 5, 6];
+/** Ponts qui portent des cabines réservables. */
+export const cabinDecks: Deck[] = [4, 5, 6, 7, 8];
 // Le plan de circulation reste une simulation, distincte du relevé des cabines.
 for (const deck of decks) {
   [850, 650, 400, 290].forEach((x, row) => {

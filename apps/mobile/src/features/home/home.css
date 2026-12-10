@@ -120,3 +120,12 @@
   .cabin-card,.group-card { padding:20px 18px; }
   .group-code strong { font-size:24px; }
 }
+
+/* Bouton « S'enregistrer » */
+.home-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.home-checkin { animation:cf-drop .5s .2s cubic-bezier(.2,.8,.2,1) both; }
+.home-checkin-btn { box-shadow:0 8px 20px rgba(37,43,106,.18); }
+.home-checkin-confirm { max-width:380px; background:var(--cf-card); border-radius:14px; box-shadow:var(--cf-shadow); padding:14px 16px; display:flex; flex-direction:column; gap:10px; animation:cf-rise .3s ease-out both; }
+.home-checkin-confirm p { margin:0; font-size:14px; line-height:1.45; }
+.home-checkin-confirm div { display:flex; align-items:center; gap:14px; }
+@media (max-width:720px) { .home-checkin,.home-checkin-btn { width:100%; } }
