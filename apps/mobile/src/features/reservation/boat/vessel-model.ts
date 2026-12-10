@@ -131,7 +131,7 @@ export function createVesselModel(deckId: ShipDeckId, exploded: boolean, dark: b
     const shape = plan ? svgPlanShape(plan.outline) : outline(length, width, !upper);
     builder.slab(shape, y, ghost ? '#B7C7D0' : deck.id === deckId ? '#FAF8EF' : dark ? '#9CAEB9' : '#DCE3E3', .10, ghost ? .12 : 1);
     if (ghost) continue;
-    if (plan && deck.id === deckId) {
+    if (plan && !deck.cabins && deck.id === deckId) {
       for (const cabin of plan.cabins) builder.box(cabin.x, y + .11, cabin.z, cabin.h * .9, .03, cabin.w * .9, '#D6E4E8');
     }
     // Thin blue edges and a ribbon of windows distinguish the ship's storeys.
@@ -153,7 +153,7 @@ export function createVesselModel(deckId: ShipDeckId, exploded: boolean, dark: b
       builder.box(toX(320), y + .1, toZ(70), .55, .4, .5, '#7C91AB');
     }
     if (deck.id === deckId) {
-      if (deck.cabins) builder.box(-.7, y + .10, toZ(96), 28, .012, .22, '#D6E4E8');
+      if (deck.cabins && !plan) builder.box(-.7, y + .10, toZ(96), 28, .012, .22, '#D6E4E8');
       commonSpaces(builder, deck.level, y + .11);
       // Quiet garage markings and a few parked cars are context, not cabin data.
       if (deck.level <= 3.5) for (let x = -12; x < 12; x += 2.7) for (const side of [-1, 1]) {

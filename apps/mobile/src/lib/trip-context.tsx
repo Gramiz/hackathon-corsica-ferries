@@ -33,6 +33,8 @@ type TripValue = {
   parking: (VehicleParking & { pending: boolean }) | null;
   saveParking: (spotId: string) => Promise<ParkingResult>;
   clearParking: () => Promise<void>;
+  /** Fin de session (après « S'enregistrer ») : le dossier n'est plus chargé ni mémorisé. */
+  endSession: () => void;
 };
 export type ParkingResult = { status: 'saved' } | { status: 'offline' } | { status: 'refused'; message: string };
 // Les garages n'ont souvent pas de réseau : la place scannée est d'abord gardée sur le téléphone.
@@ -134,6 +136,12 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
       storeParking(null);
       const next = await api<ReservationView>(`/reservations/${encodeURIComponent(ref)}/parking`, 'passenger', 'CORSICA', { method: 'DELETE' });
       setView(next);
+    },
+    endSession: () => {
+      generation.current++;
+      setRecorded(false); setView(null); setError(''); setLoading(true);
+      void AsyncStorage.removeItem(storageKey).catch(() => undefined);
+      setRefState(defaultReservationRef);
     },
   };
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>;

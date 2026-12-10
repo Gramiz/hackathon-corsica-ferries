@@ -875,9 +875,10 @@ export function createNightVesselModel() {
       floorMarks(builder,exit);
     }
     if(deck.cabins) {
-      // Coursive centrale, interrompue par les cages et les locaux qui la traversent.
+      // Coursive centrale (ponts de démo sans plan relevé), interrompue par les cages et les locaux qui la traversent.
+      // Les cabines réservables elles-mêmes sont dessinées à part, cliquables.
       const z=toZ(96); const across=blocked.filter(r=>r.z0<z+.125&&r.z1>z-.125).map((r):Span=>[r.x0,r.x1]);
-      for(const [a,b] of subtract([[-14.8,13.2]],across)) builder.box((a+b)/2,floorTop,z,b-a,.006,.25,'#BAC6D4');
+      if(!plan) for(const [a,b] of subtract([[-14.8,13.2]],across)) builder.box((a+b)/2,floorTop,z,b-a,.006,.25,'#BAC6D4');
     } else if(plan) {
       svgCabins(builder,plan.cabins,svgContour ?? contour,blocked);
     } else if(deck.level>=7) {

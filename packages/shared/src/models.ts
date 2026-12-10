@@ -1,5 +1,5 @@
 export type Role = 'passenger' | 'crew';
-export type Deck = 4 | 5 | 6;
+export type Deck = 4 | 5 | 6 | 7 | 8;
 export interface Cabin {
   id: string;
   deck: Deck;

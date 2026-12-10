@@ -1,23 +1,25 @@
 /* Page « Me guider » : reprend la mise en page du choix de cabines (cabin-selection.css). */
 .gd-panel { gap:14px; }
-.gd-lead { margin:0; font-size:15px; line-height:1.55; }
 .gd-small { margin:0; font-size:12.5px; line-height:1.5; color:var(--cf-muted); }
 .gd-small strong { color:var(--cf-navy); }
 .gd-warn { color:#8A4B00; }
-.gd-start { display:flex; flex-direction:column; gap:14px; }
-.gd-scan { width:100%; justify-content:center; min-height:52px; }
 .gd-next { width:100%; justify-content:center; min-height:48px; background:var(--cf-navy); color:#FFFFFF; }
-.gd-qr-chip { display:inline-block; width:12px; height:12px; vertical-align:-2px; border-radius:3px; background:var(--cf-navy); border:2px solid #FFFFFF; box-shadow:0 0 0 1px var(--cf-navy); }
 
+.gd-places { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; }
+.gd-places .gd-field { min-width:0; }
+.gd-places .gd-field select { width:100%; min-width:0; text-overflow:ellipsis; }
+.gd-swap { justify-self:end; margin:-2px 6px -8px 0; width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border:1.5px solid #D5D9E6; border-radius:999px; background:#FFFFFF; color:var(--cf-navy); cursor:pointer; box-shadow:0 2px 6px rgba(20,24,60,.12); }
+.gd-swap:hover:not(:disabled) { background:var(--cf-yellow); border-color:var(--cf-yellow); }
+.gd-swap:disabled { opacity:.4; cursor:default; }
+.gd-swap:focus-visible { outline:3px solid var(--cf-pmr); outline-offset:2px; }
+.gd-shortcuts { display:flex; flex-wrap:wrap; gap:6px 16px; }
+.gd-shortcuts .cf-link { font-size:13px; }
 .gd-field { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700; color:var(--cf-muted); text-transform:uppercase; letter-spacing:.6px; }
 .gd-field select { min-height:46px; padding:0 12px; border-radius:12px; border:1.5px solid #D5D9E6; background:#FFFFFF; color:var(--cf-navy); font:inherit; font-size:15px; font-weight:700; text-transform:none; letter-spacing:0; }
 .gd-field select:focus-visible { outline:3px solid var(--cf-pmr); outline-offset:2px; }
 .gd-field--inline { flex-direction:row; align-items:center; justify-content:space-between; }
 .gd-field--inline select { min-height:38px; font-size:13px; }
 
-.gd-here-card { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:14px; background:#E8F2FD; }
-.gd-here-card strong { display:block; font-size:15px; line-height:1.3; }
-.gd-here-pin { flex:none; width:18px; height:18px; border-radius:50%; background:var(--cf-pmr); border:3px solid #FFFFFF; box-shadow:0 0 0 6px rgba(10,116,218,.2); }
 .gd-summary { display:flex; flex-direction:column; gap:2px; padding:12px 14px; border-radius:14px; background:var(--cf-navy); color:#FFFFFF; }
 .gd-summary strong { font-size:20px; color:var(--cf-yellow); }
 .gd-summary span { font-size:13px; opacity:.9; }
@@ -39,12 +41,7 @@
 .gd-switch input { width:20px; height:20px; margin:0; accent-color:var(--cf-pmr); flex:none; }
 .gd-sensors { display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:14px; border:1.5px dashed #C9CEDD; }
 .gd-sensor-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
-.gd-history ul { list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
-.gd-history .cf-link { font-size:13px; text-align:left; }
 
-.gd-fab { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 18px; border:0; border-radius:999px; background:var(--cf-navy); color:#FFFFFF; font:inherit; font-weight:800; font-size:14px; cursor:pointer; box-shadow:var(--cf-shadow); }
-.gd-fab:hover { background:#1B2055; }
-.gd-fab:focus-visible { outline:3px solid var(--cf-yellow); outline-offset:2px; }
 .gd-rail-dot { width:8px; height:8px; border-radius:50%; background:var(--cf-pmr); flex:none; }
 .cs-rail button.gd-rail-route { color:var(--cf-navy); }
 
@@ -53,31 +50,19 @@
 .gd-key--here { border-radius:50%; background:var(--cf-pmr); border:3px solid #FFFFFF; box-shadow:0 0 0 1px var(--cf-pmr); }
 .gd-key--route { height:5px; border-radius:3px; background:var(--cf-navy); }
 .gd-key--target { border-radius:50% 50% 50% 0; transform:rotate(-45deg); background:var(--cf-yellow); border:1.5px solid var(--cf-navy); }
-.gd-key--anchor { background:var(--cf-navy); }
-.gd-key--mine { background:var(--cf-yellow); border:1.5px solid var(--cf-navy); }
-.gd-key--group { background:var(--cf-group); }
 
 /* Plan 2D du guidage */
 .plan-hull--garage { fill:#EEF1F6; }
 .gd-axis { stroke:#E1E5EF; stroke-width:9; stroke-linecap:round; }
 .gd-cabin rect { fill:#F4F6FA; stroke:#DCE0EA; stroke-width:.5; }
 .gd-cabin--target rect { fill:var(--cf-yellow); stroke:var(--cf-navy); stroke-width:1.2; }
-.gd-spot rect { fill:#FFFFFF; stroke:#CDD3E1; stroke-width:.5; }
-.gd-spot--mine rect { fill:var(--cf-yellow); stroke:var(--cf-navy); stroke-width:1.2; }
-.gd-spot--group rect { fill:var(--cf-group); stroke:#FFFFFF; stroke-width:.6; }
-.gd-spot-label { font-size:3px; font-weight:700; fill:#8C93B2; text-anchor:middle; dominant-baseline:middle; pointer-events:none; }
-.gd-spot-label--strong { font-size:3.6px; font-weight:800; fill:var(--cf-navy); }
-.gd-spot--group .gd-spot-label--strong { fill:#FFFFFF; }
 .gd-poi circle { fill:#FFFFFF; stroke:var(--cf-muted); stroke-width:1; }
 .gd-poi-label { font-size:4.6px; font-weight:700; fill:var(--cf-muted); text-anchor:middle; pointer-events:none; }
-.gd-anchor { cursor:pointer; }
-.gd-anchor rect { fill:var(--cf-navy); stroke:#FFFFFF; stroke-width:1.2; }
-.gd-anchor-qr { fill:#FFFFFF; }
-.gd-anchor:hover rect,.gd-anchor:focus-visible rect { fill:var(--cf-pmr); }
-.gd-anchor:focus-visible { outline:none; }
+.gd-route-shadow { fill:none; stroke:rgba(11,16,48,.22); stroke-width:6.4; stroke-linecap:round; stroke-linejoin:round; }
 .gd-route-edge { fill:none; stroke:#FFFFFF; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
 .gd-route { fill:none; stroke:var(--cf-navy); stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; }
-.gd-route-flow { fill:none; stroke:var(--cf-yellow); stroke-width:1.4; stroke-linecap:round; stroke-dasharray:3 9; animation:gd-flow 1.2s linear infinite; }
+/* Traits gris qui défilent dans le sens de la marche. */
+.gd-route-flow { fill:none; stroke:#C3C8D4; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:4 8; animation:gd-flow 1s linear infinite; }
 @keyframes gd-flow { to { stroke-dashoffset:-12; } }
 .gd-target path { fill:var(--cf-yellow); stroke:var(--cf-navy); stroke-width:1.4; }
 .gd-target-dot { fill:var(--cf-navy); }
@@ -87,43 +72,14 @@
 .gd-here { transition:transform .45s ease-out; }
 @media (prefers-reduced-motion: reduce) { .gd-route-flow { animation:none; } .gd-here,.gd-here-halo { transition:none; } }
 
-/* Dialogue de scan */
-.qr-backdrop { position:fixed; inset:0; z-index:50; background:rgba(20,24,60,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
-.qr-dialog { width:min(440px,100%); max-height:100%; overflow:auto; background:#FFFFFF; border-radius:20px; padding:18px 20px 20px; display:flex; flex-direction:column; gap:12px; color:var(--cf-navy); box-shadow:0 20px 60px rgba(20,24,60,.35); }
-.qr-dialog h2 { margin:0; font-size:19px; font-weight:800; text-transform:uppercase; }
-.qr-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.qr-hint { margin:0; font-size:13.5px; line-height:1.5; color:var(--cf-muted); }
-.qr-camera { position:relative; aspect-ratio:1; border-radius:16px; overflow:hidden; background:#14183C; }
-.qr-camera video { width:100%; height:100%; object-fit:cover; display:block; }
-.qr-camera--off video,.qr-camera--starting video { visibility:hidden; }
-.qr-camera--off { aspect-ratio:auto; min-height:120px; }
-.qr-camera-note { position:absolute; inset:0; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; padding:18px; text-align:center; color:#FFFFFF; font-size:13.5px; line-height:1.5; font-weight:600; }
-.qr-manual { display:flex; flex-direction:column; gap:6px; }
-.qr-manual label { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.6px; color:var(--cf-muted); }
-.qr-manual-row { display:flex; gap:8px; }
-.qr-manual input { flex:1; min-width:0; min-height:48px; padding:0 14px; border-radius:12px; border:1.5px solid #D5D9E6; font:inherit; font-size:17px; font-weight:800; letter-spacing:1px; color:var(--cf-navy); }
-.qr-manual input:focus-visible { outline:3px solid var(--cf-pmr); outline-offset:1px; }
-.qr-issue { margin:0; font-size:13px; font-weight:700; color:#B3261E; }
-.qr-demo { font-size:13px; border-top:1px solid #E6E9F1; padding-top:10px; }
-.qr-demo summary { cursor:pointer; font-weight:700; color:var(--cf-muted); }
-.qr-demo-body { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
-.qr-demo select { min-height:42px; border-radius:10px; border:1.5px solid #D5D9E6; padding:0 10px; font:inherit; color:var(--cf-navy); }
-.gd-dialog-actions { display:flex; flex-direction:column; gap:10px; }
-.gd-dialog-actions .cf-btn { justify-content:center; }
-
 @media (max-width:899px) {
-  .gd-fab span { display:none; }
-  .gd-fab { padding:0 14px; }
   .gd-panel .gd-more { display:none; }
   .gd-panel.is-open .gd-more { display:flex; }
-  /* Fiche réduite : l'étape en cours et le bouton de scan restent visibles. */
-  .gd-panel:not(.is-open) .gd-steps li:not(.is-current),.gd-panel:not(.is-open) .gd-field,.gd-panel:not(.is-open) .gd-history,.gd-panel:not(.is-open) .gd-small:not(.gd-lead) { display:none; }
+  /* Fiche réduite : seuls le résumé et l'étape en cours restent visibles. */
+  .gd-panel:not(.is-open) .gd-steps li:not(.is-current),.gd-panel:not(.is-open) .gd-places,.gd-panel:not(.is-open) .gd-small { display:none; }
   .gd-panel:not(.is-open) .gd-summary { flex-direction:row; align-items:baseline; gap:10px; padding:8px 12px; }
   .gd-panel:not(.is-open) .gd-summary strong { font-size:16px; }
-  .gd-panel:not(.is-open) .gd-here-card { display:none; }
-  /* Le bouton « Scanner » flottant reste en haut : la fiche réduite garde la place pour le plan. */
-  .gd-panel:not(.is-open) .cs-panel-head,.gd-panel:not(.is-open) .gd-start ~ .gd-scan { display:none; }
-  .gd-panel:not(.is-open) > [data-role="panel-scan"] { display:none; }
+  .gd-panel:not(.is-open) .cs-panel-head { display:none; }
   .gd-panel:not(.is-open) .gd-step-text span { font-size:12.5px; }
   .gd-next { min-height:44px; }
   .gd-legend .gd-key { width:12px; height:12px; }

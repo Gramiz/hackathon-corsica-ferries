@@ -1,17 +1,17 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { anchors, cabins, deckLayout, shipPois, type Rect, type ShipDeckId } from '@corsica/shared';
+import { cabins, deckLayout, shipPois, type Rect, type ShipDeckId } from '@corsica/shared';
 import type { GuideOverlayData } from '../reservation/boat/GuideOverlay';
 
-// Plan 2D du guidage : n'importe quel pont (cabines, services, garages et places), trajet animé,
-// « Vous êtes ici » avec son halo d'incertitude, destination et repères QR du pont.
+// Plan 2D du guidage : un pont passager (cabines, services), trajet animé,
+// « Vous êtes ici » avec son halo d'incertitude et destination.
 // Murs, locaux, cabines et cages d'escaliers viennent du même modèle que le calcul des trajets.
 const px = (x: number) => (x + 16) / 32 * 1000; const py = (z: number) => z / 5.8 * 180 + 90;
 const rectProps = (r: Rect) => ({ x: px(r.x0), y: py(r.z0), width: (r.x1 - r.x0) / 32 * 1000, height: (r.z1 - r.z0) / 5.8 * 180 });
 const metresToPlan = 1 / 0.151;
 
-export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, frame = 0, onAnchor }: {
+export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, frame = 0 }: {
   deck: ShipDeckId; level: number; guide: GuideOverlayData; targetCabin: string | null;
-  vertical: boolean; zoom: number; onAnchor: (id: string) => void;
+  vertical: boolean; zoom: number;
   /** Taille de la zone visible (fiche du bas sur téléphone) : on recentre quand elle change. */
   frame?: number;
 }) {
@@ -19,7 +19,6 @@ export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, f
   const width = vertical ? 208 : 1066; const height = vertical ? 1066 : 208;
   const deckCabins = useMemo(() => cabins.filter(cabin => cabin.deck === level), [level]);
   const deckPois = useMemo(() => shipPois.filter(poi => poi.deck === deck && !['access', 'exit'].includes(poi.category)), [deck]);
-  const deckAnchors = useMemo(() => anchors.filter(anchor => anchor.deck === deck), [deck]);
   const layout = useMemo(() => deckLayout(deck), [deck]);
   const hull = useMemo(() => `M ${layout.outline.map(([x, z]) => `${px(x).toFixed(1)} ${py(z).toFixed(1)}`).join(' L ')} Z`, [layout]);
   const garage = level < 4;
@@ -63,7 +62,7 @@ export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, f
         </g>)}
         {layout.blocks.map((r, i) => <rect key={`block-${i}`} {...rectProps(r)} className="gd-block" />)}
         {layout.partitions.map((part, i) => <line key={`part-${i}`} x1={px(part.x0)} y1={py(part.z0)} x2={px(part.x1)} y2={py(part.z1)} className="gd-wall" />)}
-        {level > 6 && layout.cabins.map((r, i) => <rect key={`svg-${i}`} {...rectProps(r)} rx={1} className="gd-cabin-plain" />)}
+        {level > 8 && layout.cabins.map((r, i) => <rect key={`svg-${i}`} {...rectProps(r)} rx={1} className="gd-cabin-plain" />)}
         {layout.cages.map(cage => <g key={cage.id} className={`gd-cage gd-cage--${cage.kind}`}>
           <rect {...rectProps(cage)} rx={1.2} /><title>{cage.label}</title>
           {cage.kind === 'lift'
@@ -74,23 +73,11 @@ export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, f
           <rect x={cabin.x + .3} y={cabin.y + .3} width={cabin.width - .6} height={cabin.height - .6} rx={1.6} />
           {cabin.id === targetCabin && <text x={cabin.x + cabin.width / 2} y={cabin.y + cabin.height / 2 + .2} className="plan-number" transform={upright(cabin.x + cabin.width / 2, cabin.y + cabin.height / 2)}>{cabin.id}</text>}
         </g>)}
-        {guide.spots?.map(spot => <g key={spot.id} className={`gd-spot gd-spot--${spot.state}`}>
-          <title>{`Place ${spot.id}${spot.state === 'mine' ? ', votre véhicule' : spot.state === 'group' ? ', véhicule du groupe' : ''}`}</title>
-          <rect x={spot.x} y={spot.y} width={spot.width} height={spot.height} rx={1.2} />
-          {(spot.state !== 'free' || zoom >= 2.2) && <text x={spot.x + spot.width / 2} y={spot.y + spot.height / 2 + .3} className={`gd-spot-label ${spot.state !== 'free' ? 'gd-spot-label--strong' : ''}`} transform={upright(spot.x + spot.width / 2, spot.y + spot.height / 2)}>{spot.id.split('-').slice(1).join('')}</text>}
-        </g>)}
         {deckPois.map(poi => <g key={poi.id} className="gd-poi" transform={`translate(${poi.x} ${poi.y})`}>
           <circle r={3.4} /><text y={-6} className="gd-poi-label" transform={upright(0, 0)}>{poi.shortLabel}</text>
         </g>)}
-        {/* Repères QR du pont : on peut s'y placer à la main. */}
-        {deckAnchors.map(anchor => <g key={anchor.id} className="gd-anchor" role="button" tabIndex={0} aria-label={`Je suis ici : ${anchor.label} (repère ${anchor.id})`}
-          onClick={() => onAnchor(anchor.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onAnchor(anchor.id); } }}
-          transform={`translate(${anchor.x} ${anchor.y})`}>
-          <title>{`${anchor.label} · repère ${anchor.id}`}</title>
-          <rect x={-5} y={-5} width={10} height={10} rx={1.5} />
-          <path d="M -2.6 -2.6 h 2 v 2 h -2 Z M .6 -2.6 h 2 v 2 h -2 Z M -2.6 .6 h 2 v 2 h -2 Z M 1 1 h 1.6 v 1.6 h -1.6 Z" className="gd-anchor-qr" />
-        </g>)}
         {guide.route.length > 1 && <>
+          <path d={routePath} className="gd-route-shadow" transform="translate(1.2 1.8)" />
           <path d={routePath} className="gd-route-edge" />
           <path d={routePath} className="gd-route" />
           <path d={routePath} className="gd-route-flow" />

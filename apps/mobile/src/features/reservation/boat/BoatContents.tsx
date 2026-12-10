@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame,useThree,type ThreeEvent } from './fiber';
 import * as THREE from 'three';
-import { shipDecks } from '@corsica/shared';
+import { cabinDecks, shipDecks } from '@corsica/shared';
 import { angleDelta,deckHeight,nightDeckHeight,mapCenterX,mapTargetCenterY,mapScale,type MapViewport,type SceneMotion } from './boat-view';
 import { createVesselModel,disposeVesselModel } from './vessel-model';
 import { createNightVesselModel } from './night-vessel-model';
@@ -122,7 +122,7 @@ export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected,
   const compatibleSet = useMemo(() => new Set(compatible), [compatible]);
   const relativeMap = useMemo(() => new Map(Object.entries(relatives)), [relatives]);
   const highlightSet = useMemo(() => new Set(highlight), [highlight]);
-  const byDeck = useMemo(() => [4,5,6].map(deck => ({ deck, cabins: cabins.filter(cabin => cabin.deck === deck) })), [cabins]);
+  const byDeck = useMemo(() => cabinDecks.map(deck => ({ deck, cabins: cabins.filter(cabin => cabin.deck === deck) })), [cabins]);
   const pois = useMemo(() => shipPois.filter(poi => poi.deck === deckId), [deckId]);
   const activeY = night ? nightDeckHeight(level,level,exploded) : deckHeight(level, level, exploded);
   const markedCabins=useMemo(()=>cabins.filter(cabin=>String(cabin.deck)===deckId && selectedSet.has(cabin.id)),[cabins,deckId,selectedSet]);

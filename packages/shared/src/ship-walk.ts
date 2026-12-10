@@ -102,7 +102,7 @@ function svgCabinRects(deck: ShipDeckId): Rect[] {
   const plain = make(false); const swapped = make(true);
   return clashes(swapped) < clashes(plain) ? swapped : plain;
 }
-/** Cabines réservables des ponts 4 à 6 (plan 2D) dans le repère du modèle. */
+/** Cabines réservables des ponts 4 à 8 (plan 2D) dans le repère du modèle. */
 function planCabinRects(level: number): Rect[] {
   return cabins.filter(cabin => cabin.deck === level).map(cabin => {
     const a = modelFromPlan(cabin.x, cabin.y); const b = modelFromPlan(cabin.x + cabin.width, cabin.y + cabin.height);
@@ -127,7 +127,7 @@ export function deckLayout(deck: ShipDeckId): DeckLayout {
   const pillars = (garage?.pillars ?? []).map(([x, z]) => ({ x0: x - .05, x1: x + .05, z0: z - .05, z1: z + .05 }));
   return {
     outline,
-    cabins: level >= 4 && level <= 6 ? planCabinRects(level) : svgCabinRects(deck),
+    cabins: level >= 4 && level <= 8 ? planCabinRects(level) : svgCabinRects(deck),
     rooms: deckRooms.filter(room => room.deck === deck),
     cages: stairCages.filter(cage => cage.deck === deck),
     partitions: partitions.filter(item => item.deck === deck),
@@ -262,12 +262,41 @@ function pathCells(grid: Grid, from: number, to: number): ModelPoint[] {
   const cells: number[] = []; for (let k = to; k !== -1; k = prev[k]!) { cells.push(k); if (k === from) break; }
   cells.reverse();
   if (cells[0] !== from) return [centreOf(from), centreOf(to)];
-  // Lissage : on garde les angles nécessaires pour contourner les obstacles.
-  const kept = [cells[0]!]; let anchor = 0;
-  for (let i = 1; i < cells.length; i++) {
-    if (i === cells.length - 1 || !visible(grid, cells[anchor]!, cells[i + 1]!)) { kept.push(cells[i]!); anchor = i; }
+  // Lissage en déplacements absolus : uniquement des segments horizontaux ou verticaux (angles à 90°).
+  // Depuis chaque angle, on va le plus loin possible par un segment droit ou un « L » dégagé.
+  const col = (k: number) => k % nx; const row = (k: number) => (k - k % nx) / nx;
+  /** Coin du « L » reliant a à b (ou b lui-même s'ils sont alignés) ; null si le passage est obstrué. */
+  const elbow = (a: number, b: number, preferX: boolean): number | null => {
+    if (col(a) === col(b) || row(a) === row(b)) return visible(grid, a, b) ? b : null;
+    const corners = [index(col(b), row(a)), index(col(a), row(b))]; // d'abord en x, puis d'abord en z
+    if (!preferX) corners.reverse();
+    for (const c of corners) if (grid.free[c] && visible(grid, a, c) && visible(grid, c, b)) return c;
+    return null;
+  };
+  const kept = [cells[0]!]; let anchor = 0; let alongX = true;
+  while (anchor < cells.length - 1) {
+    const a = cells[anchor]!;
+    let reach = anchor + 1; let corner = elbow(a, cells[reach]!, alongX);
+    if (corner === null) {
+      // Pas en diagonale entre deux cases voisines : on passe par celle des deux cases d'angle qui est libre.
+      const b = cells[reach]!; const c = index(col(b), row(a));
+      corner = col(a) === col(b) || row(a) === row(b) ? b : grid.free[c] ? c : index(col(a), row(b));
+    }
+    for (let i = anchor + 2; i < cells.length; i++) {
+      const c = elbow(a, cells[i]!, alongX); if (c === null) break;
+      reach = i; corner = c;
+    }
+    const b = cells[reach]!;
+    if (corner !== b) { kept.push(corner); alongX = row(corner) === row(b); } else alongX = row(a) === row(b);
+    kept.push(b); anchor = reach;
   }
-  return kept.map(centreOf);
+  // Points alignés consécutifs fusionnés.
+  const merged = kept.filter((k, i) => {
+    if (i === 0 || i === kept.length - 1) return true;
+    const p = kept[i - 1]!; const n = kept[i + 1]!;
+    return !((col(p) === col(k) && col(k) === col(n)) || (row(p) === row(k) && row(k) === row(n)));
+  });
+  return merged.map(centreOf);
 }
 const length = (points: ModelPoint[]) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i]!.x, p.z - points[i]!.z), 0);
 
