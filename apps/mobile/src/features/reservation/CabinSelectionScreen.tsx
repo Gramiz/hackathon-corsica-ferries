@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { cabins as planCabins, shipDecks, crossingPrice, formatPrice, type CabinGroupProposal, type CabinSelectionResult, type ShipDeckId } from '@corsica/shared';
 import { useBoat } from '../../lib/boat-context';
 import { useReservation } from '../../lib/reservation-context';
+import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
 import { Action, Body } from '../../components/ui';
 import { Icon } from '../../components/Icon';
@@ -31,6 +32,7 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   const defaultCamera = desktop ? { ...defaultView,yaw: -.45 } : defaultView;
   const { state, error, loading, group, refresh } = useBoat();
   const { sailing, search, selected, setSelected,selectionContext,acceptSelection } = useReservation();
+  const trip = useTrip();
   const [deckId, setDeckId] = useState<ShipDeckId>('5');
   const [view, setView] = useState<BoatView>(() => ({ ...defaultCamera }));
   const [list, setList] = useState(false);
@@ -118,11 +120,11 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   }
   async function continueSelection() {
     if (continuing.current || !enough || !state || error || !sailing) return;
-    if (!selectionContext) { router.push('/checkout'); return; }
+    if (!selectionContext) { goHome(); return; }
     continuing.current = true; setValidating(true);
     try {
       const result = await api<CabinSelectionResult>('/selection/validate','passenger',group,{ method: 'POST',body: JSON.stringify({ contextId: selectionContext.contextId,cabinIds: selected }) });
-      acceptSelection(result); if (onComplete) onComplete(result); else router.replace('/confirmation');
+      acceptSelection(result); if (onComplete) onComplete(result); else { trip.markRecorded(); await trip.refresh(); goHome(); }
     } catch (issue) { notify.alert('Sélection à vérifier',issue instanceof Error ? issue.message : 'Réessayez après actualisation.'); void refresh(); }
     finally { continuing.current=false; setValidating(false); }
   }
@@ -146,14 +148,14 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
     changeDeck(shipDecks.findIndex(item => item.id === lastCabinDeck.current));
     setView({ ...lastCabinView.current });
   }
-  if (!sailing) return <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 20, backgroundColor: c.background }}><Body>Choisissez d’abord une traversée.</Body><Action title="Rechercher une traversée" onPress={() => router.replace('/')} /></View>;
+  if (!sailing) return <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 20, backgroundColor: c.background }}><Body>Ouvrez d’abord votre billet.</Body><Action title="Retour à mon voyage" onPress={goHome} /></View>;
   const scenePadding = { top: inset.top+10+headerHeight+12,bottom: desktop ? 40 : (current ? dockHeights.cabin : poi ? dockHeights.poi : dockHeights.overview+Math.max(inset.bottom,16)+16)+12,fitBottom: desktop ? 40 : Math.max(inset.bottom,16)+165,right: desktop ? 425 : 0 };
   const bottom = current ? Math.max(inset.bottom,16) + 10 : Math.max(inset.bottom,16) + 16;
   return <View style={{ flex: 1, backgroundColor: dark ? '#101F2A' : '#E5EFF0' }}>
     <StatusBar style={dark ? 'light' : 'dark'} />
     {list ? <CabinList cabins={onDeck} occupied={occupied} compatible={allowedIds} selected={selected} top={scenePadding.top} bottom={scenePadding.bottom} onInspect={pick} onToggle={toggleCabin} /> : <SceneBoundary onFallback={() => setList(true)}><Suspense fallback={<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}><ActivityIndicator color={c.primary} /><Body>Préparation du bateau…</Body></View>}><Scene deckId={deckId} cabins={cabins} occupied={occupiedList} selected={selected} compatible={compatibleIds} view={view} onView={setView} onSelect={pick} dark={dark} exploded={exploded} selectedPoi={focusedPoi} onSelectPoi={locatePoi} padding={scenePadding} reduceMotion={reduceMotion} /></Suspense></SceneBoundary>}
     <View pointerEvents="box-none" onLayout={event => setHeaderHeight(previous => Math.abs(previous-event.nativeEvent.layout.height)<1 ? previous : event.nativeEvent.layout.height)} style={{ position: 'absolute', top: inset.top + 10, left: desktop ? 24 : 18, right: desktop ? undefined : 18,width: desktop ? 470 : undefined, gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><RoundButton icon="back" label="Retour aux traversées" onPress={() => onCancel ? onCancel() : router.replace('/integration-demo')} /><View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.ink, fontSize: 20, fontWeight: '700' }}>{sailing.vesselName}</Text><Text style={{ color: c.secondary, fontSize: 12 }}>{sailing.departure} → {sailing.arrival} · Plan schématique</Text></View><RoundButton icon={list ? 'layers' : 'list'} label={list ? 'Afficher le bateau en 3D' : 'Choisir dans la liste accessible'} onPress={() => setList(!list)} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><RoundButton icon="back" label="Retour à mon voyage" onPress={() => onCancel ? onCancel() : goHome()} /><View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.ink, fontSize: 20, fontWeight: '700' }}>{sailing.vesselName}</Text><Text style={{ color: c.secondary, fontSize: 12 }}>{sailing.departure} → {sailing.arrival} · Plan schématique</Text></View><RoundButton icon={list ? 'layers' : 'list'} label={list ? 'Afficher le bateau en 3D' : 'Choisir dans la liste accessible'} onPress={() => setList(!list)} /></View>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Pressable accessibilityRole="button" accessibilityLabel={`Pont ${deck.id}, ${deck.label}. Choisir un pont`} onPress={() => setPanel('decks')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 16, paddingHorizontal: 16, gap: 12, backgroundColor: c.surface }}><Icon name="layers" color={c.primary} /><Text style={{ color: c.ink, fontSize: 17, fontWeight: '700', flex: 1 }}>Pont {deck.id}</Text><Text style={{ color: c.secondary, fontSize: 12 }}>{onDeck.length ? `${onDeck.length} cabines` : deck.label}</Text><Icon name="down" size={14} color={c.secondary} /></Pressable><RoundButton icon="filter" label="Filtrer les cabines" onPress={() => setPanel('filters')} /></View>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
         {!list && <View style={{ flexDirection: 'row', padding: 3, borderRadius: 12, backgroundColor: c.surface }}>
@@ -190,3 +192,6 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   </View>;
 }
 const styles = StyleSheet.create({ switchRow: { minHeight: 62, flexDirection: 'row', gap: 16, alignItems: 'center', justifyContent: 'space-between' } });
+
+// Retour à l'accueil sans empiler un second écran d'accueil.
+function goHome() { if (router.canGoBack()) router.back(); else router.replace('/'); }

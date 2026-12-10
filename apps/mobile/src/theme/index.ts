@@ -4,8 +4,9 @@ export const palette = {
   dark: { background: '#101526', surface: '#1A2137', nav: '#1A2137', ink: '#F4F5FA', secondary: '#B3BDD2', line: '#39435C', accent: '#FFED00', onAccent: '#252B6A', primary: '#BFC5FF', onPrimary: '#172044', muted: '#303950', danger: '#FFA7B0', success: '#8DD8AF' },
 };
 export type Colors = typeof palette.light;
-export const nightPalette: Colors = palette.light;
+// Le web utilise toujours le thème jour (fond #F4F5F9, cartes blanches, marine, jaune en aplat).
+export const dayPalette: Colors = { ...palette.light, background: '#F4F5F9', nav: '#FFFFFF', secondary: '#5A6190' };
 export const useColors = (): Colors => {
   const scheme = useColorScheme();
-  return Platform.OS==='web' ? nightPalette : palette[scheme === 'dark' ? 'dark' : 'light'];
+  return Platform.OS==='web' ? dayPalette : palette[scheme === 'dark' ? 'dark' : 'light'];
 };

@@ -19,7 +19,7 @@ const yellow='#FFDD32'; const red='#B3352E'; const black='#15171D'; const lifebo
 const yellowTop=1.14;
 function windows(builder: ModelBuilder, y: number, length=27.8, z=3.22, w=.42, h=.19) {
   for(const side of [-1,1]) for(let x=-13.8;x<length-13.8;x+=.71) {
-    builder.box(x,y+(.19-h)/2,side*z,w,h,.035,(Math.round((x+14)*10)%3===0) ? warm : '#293B60');
+    builder.box(x,y+(.19-h)/2,side*z,w,h,.035,(Math.round((x+14)*10)%3===0) ? '#7FA6CF' : '#4C6E96');
   }
 }
 function rail(builder:ModelBuilder,y:number,length:number,width:number) {
@@ -173,9 +173,9 @@ const roomFloor:Record<RoomKind,string>={
   reception:'#C9DCCB', kids:'#F0D58C', conference:'#BCC8D8', toilets:'#BFDCE3', service:'#7E8AA0', crew:'#7A8599',
   lobby:'#CDD6E2', 'open-deck':'#B49A78', casing:'#6E7A8E',
 };
-// Couleurs lumineuses la nuit : fenêtres éclairées, signalisation de sortie, cabines (comme CabinMeshes).
+// Thème jour : seule la signalisation de sortie garde une légère lueur.
 const glow=new Map<string,[string,number]>();
-for(const [color,light,intensity] of [[warm,warm,.65],[exitGreen,exitGreen,.85],[cabinHull,warm,.07],[cabinInner,warm,.07]] as const) glow.set(new THREE.Color(color).getHexString(),[light,intensity]);
+for(const [color,light,intensity] of [[exitGreen,exitGreen,.35]] as const) glow.set(new THREE.Color(color).getHexString(),[light,intensity]);
 // BoatContents remet l'opacité des matériaux des ponts visibles à 1 (0,08 pour les ponts fantômes) :
 // le vitrage garde sa transparence en multipliant la valeur reçue par la sienne.
 function keepGlass(material:THREE.Material) {

@@ -29,3 +29,16 @@ test('le dossier impose le nombre exact et sa propre liste de cabines autorisée
   assert.match(contextSelectionIssue(context,['6101','6105'])!, /disponibilités/);
   assert.equal(contextSelectionIssue(context,['6101','6103']), null);
 });
+
+test('un billet sans cabine accepte zéro cabine et refuse toute sélection', () => {
+  const context = { version: 1 as const, contextId: 'c', reservationId: 'R', journey: { ...journey, search: { ...search, wantsCabin: false } }, requiredCabinCount: 0, availableCabinIds: ['6101'], expiresAt: '2099-01-01' };
+  assert.equal(contextSelectionIssue(context, []), null);
+  assert.match(contextSelectionIssue(context, ['6101'])!, /pas de cabine/);
+});
+test('groupe : quota cumulé au-delà de quatre, cabines fixes des membres comptées, invité en lecture seule', () => {
+  const base = { version: 1 as const, contextId: 'c', reservationId: 'R', journey, availableCabinIds: ['5101','5103','5105','5107','5111'], expiresAt: '2099-01-01', mode: 'group' as const, peopleCount: 12, accessibleRequired: true };
+  assert.equal(contextSelectionIssue({ ...base, requiredCabinCount: 5 }, ['5101','5103','5105','5107','5111']), null);
+  assert.equal(contextSelectionIssue({ ...base, requiredCabinCount: 3, fixedCabinIds: ['5214','5216'] }, ['5101','5103','5105']), null);
+  assert.match(contextSelectionIssue({ ...base, requiredCabinCount: 2, accessibleRequired: true, peopleCount: 4 }, ['5105','5107'])!, /PMR/);
+  assert.match(contextSelectionIssue({ ...base, requiredCabinCount: 1, readOnly: true }, ['5105'])!, /capitaine/);
+});

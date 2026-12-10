@@ -1,1 +1,1 @@
-export { default } from '../../features/reservation/IntegrationDemoScreen';
+export { default } from '../../features/home/HomeScreen';

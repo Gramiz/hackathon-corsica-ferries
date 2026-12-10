@@ -5,7 +5,6 @@ import { api } from '../../lib/api';
 import { useBoat } from '../../lib/boat-context';
 import { useReservation } from '../../lib/reservation-context';
 import CabinSelectionScreen from './CabinSelectionScreen';
-import './night-reservation.css';
 
 declare global { interface Window { ReactNativeWebView?: { postMessage: (message: string) => void }; } }
 export default function EmbeddedSelection() {
@@ -61,5 +60,5 @@ export default function EmbeddedSelection() {
     return () => { active = false; generation++; window.removeEventListener('message', receive); complete.current = () => undefined; };
   }, [params.hostOrigin, params.webview, params.reservationId, group, retry]);
   if (opened) return <CabinSelectionScreen onComplete={result => complete.current(result)} onCancel={() => complete.current(null)} />;
-  return <main className="night-empty"><h1>{done ? 'Vos cabines sont choisies.' : 'Votre choix de cabines'}</h1><p role="status">{status}</p><button className="night-primary" onClick={() => setRetry(value => value + 1)}>Recharger le module</button></main>;
+  return <main className="cs-empty"><h1>{done ? 'Vos cabines sont choisies.' : 'Votre choix de cabines'}</h1><p role="status">{status}</p><button className="cf-btn" onClick={() => setRetry(value => value + 1)}>Recharger le module</button></main>;
 }

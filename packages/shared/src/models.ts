@@ -13,22 +13,6 @@ export interface Cabin {
   height: number;
   doorNode: string;
 }
-export interface Booking {
-  id: string;
-  cabinIds: string[];
-  groupId: string;
-  totalCents: number;
-  createdAt: string;
-  sailingId?: string;
-  journey?: import("./journey").JourneyDetails | null;
-}
-export interface OpeningRequest {
-  sailingId?: string;
-  id: string;
-  cabinId: string;
-  status: 'waiting' | 'on_the_way' | 'opened';
-  createdAt: string;
-}
 export interface Incident {
   edgeId: string;
   label: string;
@@ -37,12 +21,10 @@ export interface Incident {
 export interface BoatState {
   cabins: Cabin[];
   occupiedCabinIds: string[];
-  bookings: Booking[];
-  requests: OpeningRequest[];
   incidents: Incident[];
 }
 export interface DemoSession { token: string; role: Role; groupId: string; }
-export interface ChangeEvent { type: 'state.changed'; reason: 'booking' | 'incident' | 'opening'; }
+export interface ChangeEvent { type: 'state.changed'; reason: 'selection' | 'group' | 'incident'; }
 export interface RouteNode { id: string; deck: number; x: number; y: number; label: string; }
 export interface RouteEdge { id: string; from: string; to: string; cost: number; stairs?: boolean; label?: string; }
 export interface Route { nodeIds: string[]; edgeIds: string[]; cost: number; instructions: string[]; }

@@ -4,7 +4,7 @@ Module web responsive pour choisir les numéros de cabines d’une réservation 
 
 **Livrable principal : le web**, confirmé le 9 décembre 2026 à partir du sujet officiel. Bateau 3D, choix de cabines proches et retour de sélection vers une réservation de démonstration sont disponibles. Voir [l’état web et les prochaines étapes](docs/ETAT-WEB.md). Les anciens états mobile restent dans [l’historique 3D](docs/ETAT-RESERVATION-3D.md) et [l’historique du socle](docs/ETAT-PREMIER-JET.md).
 
-La direction **Traversée de nuit** est appliquée à l’écran web du bateau : scène interactive blanche et jaune sur fond marin nocturne, résumé de sélection et repères de ponts. Le [design](DESIGN.md) et la [revue visuelle](design-qa.md) décrivent le résultat et les limites ; les plans officiels restent à intégrer.
+Le parcours web suit un **thème de jour inspiré de corsica-ferries.fr** (jaune, bleu marine, Montserrat) : accueil « Mon voyage » avec la carte d’embarquement, choix des cabines en 3D ou en plan, puis retour à l’accueil avec la confirmation. Voir [le parcours](#parcours-du-livrable-web). Le [design](DESIGN.md) et la [revue visuelle](design-qa.md) décrivent l’ancienne direction de nuit, conservée pour l’app native.
 
 ## Commandes pour développer
 
@@ -182,13 +182,44 @@ Le SDK Android doit être accessible via `ANDROID_HOME` et ses dossiers `platfor
 
 ## Parcours du livrable web
 
-1. **Dossier existant** : l’API fournit traversée, voyageurs, nombre exact et liste des cabines disponibles.
-2. **Choix sur le bateau** : design « Traversée de nuit », modes 3D/plan/liste, propositions de cabines proches et sélection manuelle. Le navire affiché est le Mega Serena : coque, ponts 7, 8 et 11, cloisons, cages d’escaliers, sorties et garages d’après ses plans. Les cabines des ponts 4, 5 et 6 restent un relevé de démonstration issu du plan public Mega Regina.
-3. **Retour au dossier** : validation côté serveur, puis retour des numéros ; aucune réservation ou retenue de disponibilité créée par le module.
-4. **Orientation à bord** : départ manuel ou lien d’un repère, destination cabine ou service, trajet sans escalier et incidents simulés.
+Le passager est déjà connecté (session de démonstration). Thème de jour inspiré de corsica-ferries.fr : fond `#F4F5F9`, cartes blanches, jaune `#FFED00`, bleu marine `#252B6A`, Montserrat.
+
+1. **Accueil « Mon voyage » (`/`)** : carte d’embarquement du billet (traversée, horaires, voyageurs, véhicule, heure d’embarquement), carte « Cabines » (à choisir, choisies, ou en attente du capitaine) et bloc « Voyager ensemble ».
+2. **Choix des cabines (`/cabins`)** : navire en 3D ou plan 2D (bascule animée), rail des ponts (ou clic sur un pont dans la 3D : les ponts supérieurs s’envolent et s’estompent, les inférieurs deviennent translucides), filtres PMR et Vue mer, légende toujours visible, compteur « x / N », bouton VALIDER actif seulement au nombre exact. Sur téléphone : navire plein écran, rail compact en haut, fiche repliable en bas.
+3. **Validation** : l’API enregistre les cabines sur le billet, puis retour à l’accueil avec « Vos cabines ont bien été enregistrées » et le titre « Tout est prêt pour votre traversée ».
+4. **Orientation à bord (`/guidance`)** : « Me guider jusqu’à ma cabine » depuis l’accueil.
 5. **Intégration** : `/integration-host.html` ouvre le module `/embed` dans une iframe ; le même point d’entrée prépare l’affichage en WebView.
 
-L’ancien parcours de vente fictive reste à `/search`. Les écrans compte, groupe et équipage sont des outils secondaires de démonstration ; ils ne constituent pas une intégration réelle au système de la compagnie.
+### Couleurs des cabines
+
+| État | Rendu |
+| --- | --- |
+| Libre | blanc, bord gris |
+| Votre choix | jaune, contour marine, coche |
+| Adaptée PMR | bleu `#0A74DA`, pictogramme |
+| Réservée | gris, croix |
+| Vos proches / groupe | violet `#7B4DD8`, initiales |
+| Voisine proposée | violet clair qui pulse (fixe si « réduire les animations ») |
+
+### Voyager ensemble
+
+- **Lier un billet** (sans groupe) : sur l’écran des cabines, saisir la référence d’un proche (ex. `DEMO-JULIE-001`). Ses cabines s’affichent en violet ; « Me proposer les cabines voisines » sélectionne automatiquement les plus proches (même rangée d’abord, puis en face du couloir). Les autres voisines libres pulsent.
+- **Groupe par code** : depuis l’accueil, « Créer un groupe » donne un code `MER-1234` à partager (jusqu’à 4 billets de la même traversée). Les proches le saisissent dans « Rejoindre » (`mer 1234` ou `1234` sont acceptés).
+- **Le capitaine (celui qui invite) choisit toutes les cabines** : quota cumulé des billets du groupe. À la validation, la **répartition est automatique** : cabine PMR d’abord au billet PMR, puis le capitaine, puis les invités par ordre d’arrivée, en gardant les cabines proches ensemble. Les invités voient le plan en lecture seule et leurs cabines « choisies par … » sur leur accueil. Un invité qui avait déjà choisi ses cabines avant de rejoindre les garde.
+
+### Dossiers de démonstration
+
+Sélecteur discret « Démonstration · changer de dossier » en bas de l’accueil, ou `/?dossier=REF`. « Réinitialiser la démo » remet toutes les données à zéro.
+
+| Référence | Cas |
+| --- | --- |
+| `DEMO-FAMILLE-001` | 6 voyageurs, voiture, 2 cabines |
+| `DEMO-DUO-001` | 2 voyageurs, 1 cabine |
+| `DEMO-PMR-001` | accès PMR, véhicule aménagé, 1 cabine (filtre PMR activé d’office) |
+| `DEMO-PIETON-001` / `DEMO-VOITURE-001` | billets sans cabine |
+| `DEMO-JULIE-001` | cabines 5214 et 5216 déjà choisies (cas « dormir à côté ») |
+| `DEMO-AMIS-001` / `DEMO-AMIS-002` | billets à inviter dans un groupe |
+| `DEMO-AUTRE-001` | autre traversée (refusé dans un groupe) |
 
 Les horaires, tarifs, capacités et équipements sont fictifs. La géométrie et les itinéraires sont schématiques ; les numéros issus du PDF public de 2022 ne constituent pas un plan actuel validé. La zone chien est explicitement un exemple fictif. La compatibilité Salto reste inconnue. Aucun billet officiel, paiement réel, suivi automatique ou scanner QR n’est fourni.
 
@@ -204,18 +235,20 @@ L’importateur vérifie un format intermédiaire interne et génère un JSON sa
 
 - API Fastify, PostgreSQL, événements WebSocket ; un seul fichier de verrouillage npm pour l’équipe.
 - PostgreSQL local est exposé uniquement sur `127.0.0.1:55432`. Les identifiants de `compose.yaml` sont réservés au développement local.
-- `DEMO_MODE=true` active les sessions publiques passager/équipage et les comptes de test du prototype. N’y stocker aucune donnée personnelle réelle. Ce mode est explicitement requis ; il n’est pas activé par défaut dans le serveur.
-- Les permissions sont contrôlées dans l’API ; les sessions d’un groupe ne donnent pas accès aux réservations d’un autre groupe. Le code de groupe reste un mécanisme de démonstration, pas un secret d’accès de production.
-- Les comptes de test sont indépendants de Corsica Club, avec mots de passe dérivés par scrypt et sessions opaques hachées. Les profils ne transforment pas les codes de groupe en contrôle d’accès de production.
+- `DEMO_MODE=true` active la session passager de démonstration et les billets simulés (`DEMO-…`). N’y stocker aucune donnée personnelle réelle. Ce mode est explicitement requis ; il n’est pas activé par défaut dans le serveur.
+- Pas de vente, de compte ni d’écran équipage : le module part d’un billet existant. Les cabines choisies sont enregistrées dans `reservation_cabins` (une cabine ne peut appartenir qu’à un billet par traversée).
+- Le code de groupe est un mécanisme de démonstration, pas un secret d’accès de production. Seul le capitaine d’un groupe peut valider des cabines pour celui-ci.
 - Les sessions de démo utilisent des jetons opaques, stockés sous forme hachée côté serveur. Les paramètres PostgreSQL sont liés, et les réservations concurrentes sont protégées par transaction et contraintes d’unicité.
-- `db:seed` est idempotent : il ajoute les données manquantes sans effacer les réservations existantes.
+- `db:seed` est idempotent : il ajoute les données manquantes sans effacer les choix existants. `POST /demo/reset` (bouton « Réinitialiser la démo ») remet les billets, cabines et groupes de démonstration à leur état initial.
 
 ## Vérifier le projet
 
 ```sh
 npm run typecheck
 npm test
+npm run test:mobile-core
 npm run test:integration
+npm run build:web
 ```
 
 Les tests d’intégration nécessitent PostgreSQL et créent leur propre schéma temporaire, qu’ils suppriment après le test. Ils n’effacent pas le schéma de développement.
