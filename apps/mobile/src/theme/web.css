@@ -22,7 +22,10 @@ button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-v
 
 /* En-tête du site */
 .cf-header { position:relative; z-index:20; display:flex; align-items:stretch; min-height:72px; background:#FFFFFF; box-shadow:0 1px 0 var(--cf-line); }
-.cf-logo { display:flex; align-items:center; justify-content:center; padding:0 28px; background:var(--cf-yellow); color:var(--cf-navy); text-decoration:none; font-family:Georgia,"Times New Roman",serif !important; font-weight:700; font-size:27px; letter-spacing:-.6px; white-space:nowrap; min-width:220px; }
+/* Logo fourni (public/images/logo-corsica-ferries.webp, 920 × 382) recadré sur la tête de Maure et
+   le nom : zone x 194–722, y 95–255 ; fond jaune identique à celui de l'image. */
+.cf-logo-mark { display:block; height:52px; aspect-ratio:529 / 161; background:url('/images/logo-corsica-ferries.webp') no-repeat; background-size:173.9% auto; background-position:49.6% 43%; }
+.cf-logo { display:flex; align-items:center; justify-content:center; padding:0 28px; background:#F9D500; color:var(--cf-navy); text-decoration:none; font-family:Georgia,"Times New Roman",serif !important; font-weight:700; font-size:27px; letter-spacing:-.6px; white-space:nowrap; min-width:220px; }
 .cf-nav { flex:1; display:flex; align-items:center; gap:8px; padding:0 24px; }
 .cf-nav a { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; color:var(--cf-navy); text-decoration:none; font-weight:700; font-size:14px; letter-spacing:.3px; text-transform:uppercase; border-bottom:3px solid transparent; }
 .cf-nav a[aria-current="page"] { border-bottom-color:var(--cf-yellow); }
@@ -32,6 +35,7 @@ button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-v
 @media (max-width:700px) {
   .cf-header { min-height:60px; }
   .cf-logo { min-width:0; padding:0 16px; font-size:21px; }
+  .cf-logo-mark { height:38px; }
   .cf-nav { padding:0 4px; }
   .cf-nav a { font-size:12px; padding:0 8px; }
   .cf-account { padding:0 14px 0 4px; }

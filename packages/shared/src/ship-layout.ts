@@ -1,4 +1,5 @@
 import type { Deck } from './models';
+import { svgDecks } from './svg-decks.generated';
 
 // Relevé manuel des numéros du plan public Mega Regina (22/04/2022) : relevé de
 // démonstration issu de ce plan, affiché sur le Mega Serena (ponts 4 à 6 non relevés
@@ -76,6 +77,24 @@ row(6, 740, 103, 17, 22, range(6200,6220));
 row(6, 740, 125, 17, 21, range(6101,6121));
 block(6, 942, 43, [[6316],[6318],[6118],[6116]]);
 
+// Ponts 7 et 8 : cabines numérotées relevées sur les plans SVG du Mega Serena (repère du modèle 3D),
+// converties dans le repère du plan 2D. Le générateur range l'emprise transversale dans w ou h :
+// on garde l'orientation qui ne fait pas se chevaucher les cabines.
+for (const deck of [7, 8] as const) {
+  const plan = svgDecks[String(deck)]; if (!plan) continue;
+  type Box = { x0: number; x1: number; z0: number; z1: number };
+  const make = (swap: boolean): Box[] => plan.cabins.map(c => { const w = swap ? c.w : c.h; const d = swap ? c.h : c.w; return { x0: c.x - w / 2, x1: c.x + w / 2, z0: c.z - d / 2, z1: c.z + d / 2 }; });
+  const overlaps = (a: Box, b: Box) => a.x0 < b.x1 - .03 && b.x0 < a.x1 - .03 && a.z0 < b.z1 - .03 && b.z0 < a.z1 - .03;
+  const clashes = (boxes: Box[]) => boxes.reduce((sum, a, i) => sum + boxes.slice(i + 1).filter(b => overlaps(a, b)).length, 0);
+  const plain = make(false); const swapped = make(true); const boxes = clashes(swapped) < clashes(plain) ? swapped : plain;
+  const planX = (x: number) => (x + 16) / 32 * 1000; const planY = (z: number) => z / 5.8 * 180 + 90;
+  plan.cabins.forEach((cabin, i) => {
+    const box = boxes[i]!;
+    const x = planX(box.x0); const y = planY(box.z0);
+    layout.push({ id: cabin.id, deck, x: x + .3, y: y + .3, width: planX(box.x1) - x - .6, height: planY(box.z1) - y - .6 });
+  });
+}
+
 if (new Set(layout.map(c => c.id)).size !== layout.length) throw new Error('Numéro de cabine dupliqué dans le relevé.');
 export const cabinLayout = layout;
 export const shipDecks = [
@@ -85,8 +104,8 @@ export const shipDecks = [
   { id: '4', level: 4, label: 'Cabines', cabins: true },
   { id: '5', level: 5, label: 'Cabines', cabins: true },
   { id: '6', level: 6, label: 'Cabines & réception', cabins: true },
-  { id: '7', level: 7, label: 'Cabines & information', cabins: false },
-  { id: '8', level: 8, label: 'Cabines & boutique', cabins: false },
+  { id: '7', level: 7, label: 'Cabines & information', cabins: true },
+  { id: '8', level: 8, label: 'Cabines & boutique', cabins: true },
   { id: '9', level: 9, label: 'Restaurants & salons', cabins: false },
   { id: '10', level: 10, label: 'Pont supérieur', cabins: false },
 ] as const;

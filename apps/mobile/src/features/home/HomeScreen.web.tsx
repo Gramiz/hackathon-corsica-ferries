@@ -4,7 +4,7 @@ import { cabins as catalog, firstNameOf, maxGroupMembers, type RecordedCabin, ty
 import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
-import { VehicleCard } from '../parking/VehicleCard.web';
+import { checkInKey, type CheckInSummary } from '../checkin/CheckedInScreen.web';
 import './home.css';
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
@@ -38,8 +38,11 @@ export default function HomeScreen() {
       <button aria-label="Masquer le message" onClick={trip.dismissRecorded}><Icon name="close" size={20} color="currentColor" /></button>
     </div>}
     <section className="home-hero">
-      <p className="home-hello">{firstName ? `Bonjour ${firstName}` : 'Bonjour'}</p>
-      <h1>{recorded ? 'Tout est prêt pour votre traversée' : 'Votre traversée'}</h1>
+      <div>
+        <p className="home-hello">{firstName ? `Bonjour ${firstName}` : 'Bonjour'}</p>
+        <h1>{recorded ? 'Tout est prêt pour votre traversée' : 'Votre traversée'}</h1>
+      </div>
+      {view && <CheckInButton view={view} />}
     </section>
     {error && !view && <div className="home-card home-error" role="alert"><p>{error}</p><button className="cf-btn" onClick={() => void trip.refresh()}>Réessayer</button></div>}
     {!view && loading && <div className="home-grid" aria-busy="true"><div className="home-card home-skeleton" style={{ minHeight: 360 }} /><div className="home-side"><div className="home-card home-skeleton" style={{ minHeight: 220 }} /><div className="home-card home-skeleton" style={{ minHeight: 220 }} /></div></div>}
@@ -47,12 +50,36 @@ export default function HomeScreen() {
       <BoardingPass view={view} />
       <div className="home-side">
         <CabinCard view={view} />
-        <VehicleCard view={view} />
         <GroupCard view={view} />
       </div>
     </div>}
     <DemoSwitcher />
   </main>;
+}
+
+/** « S'enregistrer » : confirme l'enregistrement, ferme la session et affiche « Vous êtes enregistré ». */
+function CheckInButton({ view }: { view: ReservationView }) {
+  const trip = useTrip();
+  const [confirming, setConfirming] = useState(false);
+  const { reservation, sailing, cabins } = view;
+  const missing = Math.max(0, reservation.cabinCount - cabins.length);
+  const checkIn = () => {
+    const summary: CheckInSummary = {
+      ref: reservation.ref, firstName: firstNameOf(reservation.holderName), cabins: cabins.map(cabin => cabin.id),
+      departure: sailing.departure, arrival: sailing.arrival, date: sailing.date, departureTime: sailing.departureTime,
+      boardingOpens: boarding(sailing).opens, vessel: sailing.vesselName,
+    };
+    try { sessionStorage.setItem(checkInKey, JSON.stringify(summary)); } catch { /* page sans résumé */ }
+    trip.endSession(); router.replace('/enregistre');
+  };
+  return <div className="home-checkin">
+    {!confirming
+      ? <button className="cf-btn cf-btn--big home-checkin-btn" onClick={() => setConfirming(true)}><Icon name="check" size={20} color="currentColor" />S’enregistrer</button>
+      : <div className="home-checkin-confirm" role="group" aria-label="Confirmer l’enregistrement">
+        <p>{missing > 0 ? `Il reste ${plural(missing, 'cabine')} à choisir. S’enregistrer quand même ? ` : ''}Votre session se terminera après l’enregistrement.</p>
+        <div><button className="cf-btn" onClick={checkIn}>Confirmer</button><button className="cf-link cf-link--quiet" onClick={() => setConfirming(false)}>Annuler</button></div>
+      </div>}
+  </div>;
 }
 
 function BoardingPass({ view }: { view: ReservationView }) {
@@ -119,7 +146,7 @@ function CabinCard({ view }: { view: ReservationView }) {
       {missing > 0 && <p className="card-note">Encore {plural(missing, 'cabine')} à choisir.</p>}
       <div className="card-actions">
         <button className="cf-link" onClick={() => void open()} disabled={busy}>{choose ? 'Modifier' : 'Voir sur le plan'}<Icon name="chevron" size={16} color="currentColor" /></button>
-        <button className="cf-link" onClick={() => router.push(`/guidance?cabin=${cabins[0]!.id}`)}>Me guider jusqu’à ma cabine<Icon name="chevron" size={16} color="currentColor" /></button>
+        <button className="cf-link" onClick={() => router.push(`/guidance?vers=cabin:${cabins[0]!.id}`)}>Plan du bateau<Icon name="chevron" size={16} color="currentColor" /></button>
       </div>
     </> : choose ? <>
       <div className="card-head"><span className="card-icon"><Icon name="bed" size={24} color="#252B6A" /></span><div><h2 id="cabin-title">{plural(group ? groupMissing : reservation.cabinCount, 'cabine')} à choisir</h2><p className="card-sub">{group ? 'Pour tout le groupe' : 'Comprise' + (reservation.cabinCount > 1 ? 's' : '') + ' dans votre billet'}</p></div></div>
