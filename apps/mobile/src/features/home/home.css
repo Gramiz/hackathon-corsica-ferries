@@ -9,6 +9,8 @@
 .home-banner button { border:0; background:none; color:inherit; width:44px; height:44px; border-radius:50%; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
 .home-banner button:hover { background:rgba(30,138,90,.12); }
 .home-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr); gap:24px; align-items:start; }
+.home-main { display:flex; flex-direction:column; gap:24px; min-width:0; }
+.home-main .home-card:nth-child(2) { animation-delay:.08s; }
 .home-side { display:flex; flex-direction:column; gap:24px; min-width:0; }
 .home-card { background:var(--cf-card); border-radius:var(--cf-radius); box-shadow:var(--cf-shadow); animation:cf-rise .5s cubic-bezier(.2,.8,.2,1) both; }
 .home-side .home-card:nth-child(1) { animation-delay:.06s; } .home-side .home-card:nth-child(2) { animation-delay:.12s; } .home-side .home-card:nth-child(3) { animation-delay:.18s; }
