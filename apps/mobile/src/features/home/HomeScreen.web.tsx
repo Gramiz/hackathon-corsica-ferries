@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { cabins as catalog, describeCabinTypes, firstNameOf, maxGroupMembers, type RecordedCabin, type ReservationView, type Sailing } from '@corsica/shared';
+import { arrivalDayOffset, boardingDayLabel as dayLabel, demoBoardingWindow as boarding, cabins as catalog, describeCabinTypes, firstNameOf, maxGroupMembers, type RecordedCabin, type ReservationView } from '@corsica/shared';
 import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
@@ -9,15 +9,6 @@ import { checkInKey, type CheckInSummary } from '../checkin/CheckedInScreen.web'
 import './home.css';
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
-const dayLabel = (date: string, offset = 0) => {
-  const value = new Date(`${date}T12:00:00`); value.setDate(value.getDate() + offset);
-  return value.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-};
-const minutes = (time: string) => { const [h, m] = time.split(':').map(Number); return h! * 60 + m!; };
-const clock = (total: number) => `${String(Math.floor(((total % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((total % 60) + 60) % 60).padStart(2, '0')}`;
-/** Embarquement : ouverture 1 h 30 avant le départ, fin 45 minutes avant. */
-const boarding = (sailing: Sailing) => ({ opens: clock(minutes(sailing.departureTime) - 90), closes: clock(minutes(sailing.departureTime) - 45) });
-
 /** Accueil du voyageur connecté : billet, cabines, voyager ensemble. */
 export default function HomeScreen() {
   const trip = useTrip();
@@ -89,7 +80,7 @@ function CheckInButton({ view }: { view: ReservationView }) {
 function BoardingPass({ view }: { view: ReservationView }) {
   const { reservation, sailing, cabins } = view;
   const times = boarding(sailing);
-  const nextDay = minutes(sailing.arrivalTime) < minutes(sailing.departureTime) ? 1 : 0;
+  const nextDay = arrivalDayOffset(sailing);
   const adults = reservation.passengers.filter(item => item.kind === 'adult').length;
   const children = reservation.passengers.filter(item => item.kind === 'child').length;
   const babies = reservation.passengers.filter(item => item.kind === 'baby').length;

@@ -18,6 +18,7 @@ type TripValue = {
   view: ReservationView | null;
   loading: boolean;
   error: string;
+  cached: boolean;
   refresh: () => Promise<void>;
   /** Bandeau de confirmation affiché au retour de l'écran de choix. */
   recorded: boolean;
@@ -51,10 +52,12 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
   const [view, setView] = useState<ReservationView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cached, setCached] = useState(false);
   const [recorded, setRecorded] = useState(false);
   const [demoReservations, setDemoReservations] = useState<{ ref: string; label: string }[]>([]);
   const [localParking, setLocalParking] = useState<(VehicleParking & { pending: boolean }) | null>(null);
   const generation = useRef(0);
+  const freshRef = useRef<string | null>(null);
   useEffect(() => {
     if (initialRef()) { void AsyncStorage.setItem(storageKey, ref); return; }
     void AsyncStorage.getItem(storageKey).then(stored => { if (stored) setRefState(stored); }).catch(() => undefined);
@@ -63,12 +66,28 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     const version = ++generation.current;
     try {
       const next = await api<ReservationView>(`/reservations/${encodeURIComponent(ref)}`, 'passenger', 'CORSICA');
-      if (version === generation.current) { setView(next); setError(''); }
+      if (version === generation.current) {
+        freshRef.current = ref;
+        setView(next); setError(''); setCached(false);
+        if (Platform.OS !== 'web') void AsyncStorage.setItem(`corsica:billet:${ref}`, JSON.stringify(next)).catch(() => undefined);
+      }
     } catch (issue) {
       if (version === generation.current) setError(issue instanceof Error ? issue.message : 'Votre billet est momentanément indisponible.');
     } finally { if (version === generation.current) setLoading(false); }
   }, [ref]);
-  useEffect(() => { setLoading(true); setView(current => current?.reservation.ref === ref ? current : null); void refresh(); }, [refresh, ref]);
+  useEffect(() => {
+    let active = true;
+    freshRef.current = null;
+    setLoading(true); setCached(false); setView(current => current?.reservation.ref === ref ? current : null);
+    if (Platform.OS !== 'web') void AsyncStorage.getItem(`corsica:billet:${ref}`).then(raw => {
+      if (!active || !raw || freshRef.current === ref) return;
+      const saved = JSON.parse(raw) as ReservationView;
+      if (saved.reservation.ref !== ref) return;
+      setView(current => current ?? saved); setCached(true);
+    }).catch(() => undefined);
+    void refresh();
+    return () => { active = false; };
+  }, [refresh, ref]);
   useEffect(() => {
     const listener = () => { void refresh(); };
     changeListeners.add(listener);
@@ -116,7 +135,7 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     await refresh(); return result;
   }, [refresh]);
   const value: TripValue = {
-    ref, setRef, view, loading, error, refresh, recorded,
+    ref, setRef, view, loading, error, cached, refresh, recorded,
     markRecorded: () => setRecorded(true), dismissRecorded: () => setRecorded(false),
     loadSelection: () => api<CabinSelectionContext>(`/selection/contexts/${encodeURIComponent(ref)}`, 'passenger', 'CORSICA'),
     createGroup: () => send<TravelGroupView>('/groups', { ref }),

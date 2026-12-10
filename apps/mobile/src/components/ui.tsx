@@ -31,7 +31,7 @@ export function Connection({ connected, error, retry }: { connected: boolean; er
 }
 export const s = StyleSheet.create({
   page: { padding: 20, paddingBottom: 120, gap: 20, maxWidth: 700, width: '100%', alignSelf: 'center' },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 12 }, title: { fontSize: 32, fontWeight: '700', letterSpacing: -0.5 }, body: { fontSize: 16, lineHeight: 23 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 12 }, title: { fontSize: 32, fontWeight: '700', letterSpacing: -0.5 }, body: { fontSize: Platform.OS === 'web' ? 16 : 17, lineHeight: Platform.OS === 'web' ? 23 : 24 },
   sectionTitle: { fontSize: 21, fontWeight: '600' }, surface: { padding: 18, borderRadius: 16, gap: 12 },
   action: { minHeight: 52, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 },
   actionText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },

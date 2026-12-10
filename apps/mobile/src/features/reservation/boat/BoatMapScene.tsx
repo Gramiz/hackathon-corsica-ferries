@@ -1,10 +1,11 @@
-import React, { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { PanResponder, View, type GestureResponderEvent } from 'react-native';
-import { Canvas } from './fiber';
+import { Canvas, useFrame, useThree } from './fiber';
+import { isLiveryReady } from './livery-textures';
 import { MapCamera,Vessel } from './BoatContents';
 import * as THREE from 'three';
 import { shipDecks } from '@corsica/shared';
-import { anchorView, angleDelta, clamp, deckHeight, maxZoom, minZoom, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
+import { anchorView, angleDelta, clamp, deckHeight, nightDeckHeight, maxZoom, minZoom, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
 type Props = import('./scene-types').BoatSceneProps;
 function touchSample(event: GestureResponderEvent) {
   // Identifier order remains stable when a second finger lands or leaves.
@@ -74,9 +75,26 @@ export const BoatScene = memo(function BoatScene(props: Props) {
   const level = shipDecks.find(deck => deck.id === props.deckId)!.level;
   return <View ref={root} collapsable={false} onLayout={() => root.current?.measureInWindow((x,y) => { origin.current = { x,y }; })} style={{ flex: 1 }} {...responder.panHandlers} accessible={false} importantForAccessibility="no-hide-descendants">
     <Canvas orthographic camera={{ position: [-25,34,3], near: .1, far: 180, zoom: 14 }} frameloop="demand" gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }} style={{ flex: 1 }}>
-      <MapCamera motion={motion} viewport={viewport} height={deckHeight(level,level,props.exploded) + .12} labelsRef={labelsRef} dark={props.dark} reduceMotion={props.reduceMotion} />
+      <MapCamera motion={motion} viewport={viewport} height={(props.night ? nightDeckHeight : deckHeight)(level,level,props.exploded) + .12} labelsRef={labelsRef} dark={props.dark} night={props.night} reduceMotion={props.reduceMotion} />
       <ambientLight intensity={.7} /><directionalLight position={[-10,25,12]} intensity={.9} />
-      <Vessel deckId={props.deckId} cabins={props.cabins} occupied={props.occupied} selected={props.selected} compatible={props.compatible} onSelect={selectCabin} exploded={props.exploded} dark={props.dark} selectedPoi={props.selectedPoi} onSelectPoi={selectPoi} labelsRef={labelsRef} motion={motion} />
+      {/* Snap deck geometry on phones: no half-hidden interiors while a native sheet transitions.
+          Camera movement still follows the system Reduce Motion preference above. */}
+      <Vessel deckId={props.deckId} cabins={props.cabins} occupied={props.occupied} selected={props.selected} compatible={props.compatible} onSelect={selectCabin} exploded={props.exploded} dark={props.dark} night={props.night} reduceMotion relatives={props.relatives} highlight={props.highlight} guide={props.guide} onSelectDeck={props.onSelectDeck} selectedPoi={props.selectedPoi} onSelectPoi={selectPoi} labelsRef={labelsRef} motion={motion} />
+      <SceneReady onReady={props.onReady} />
     </Canvas>
   </View>;
 });
+
+function SceneReady({ onReady }: { onReady?: () => void }) {
+  const invalidate = useThree(state => state.invalidate);
+  const frames = useRef(0); const sent = useRef(false); const frame = useRef<number | null>(null);
+  useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
+  useFrame(() => {
+    if (sent.current || !onReady) return;
+    if (!isLiveryReady() || ++frames.current < 3) { invalidate(); return; }
+    sent.current = true;
+    // The next animation frame runs after R3F has submitted this frame to native GL.
+    frame.current = requestAnimationFrame(onReady);
+  });
+  return null;
+}
