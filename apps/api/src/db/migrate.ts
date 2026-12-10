@@ -5,7 +5,7 @@ export async function migrate(pool: ReturnType<typeof createPool>) {
   try {
     await client.query('BEGIN');
     await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
-    for (const name of ['001_initial.sql', '002_journeys.sql', '003_accounts.sql']) {
+    for (const name of ['001_initial.sql', '002_journeys.sql', '003_accounts.sql', '004_reservations.sql']) {
       const existing = await client.query('SELECT 1 FROM schema_migrations WHERE name = $1', [name]);
       if (existing.rowCount) continue;
       await client.query(await readFile(new URL(`../../db/migrations/${name}`, import.meta.url), 'utf8'));

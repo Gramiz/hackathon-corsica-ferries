@@ -47,8 +47,9 @@ export const BoatScene = memo(function BoatScene(props: BoatSceneProps) {
   },[]);
   const selectCabin=useMemo(() => (id: string) => { if (!motion.current.moving && Date.now()>=motion.current.blockTapUntil) live.current.onSelect(id); },[]);
   const selectPoi=useMemo(() => (id: string) => live.current.onSelectPoi(id),[]);
+  const selectDeck=useMemo(() => (id: Parameters<NonNullable<BoatSceneProps['onSelectDeck']>>[0]) => live.current.onSelectDeck?.(id),[]);
   const level=shipDecks.find(deck => deck.id===props.deckId)!.level;
-  return <div ref={root} tabIndex={0} role="region" aria-label="Plan interactif du navire. Glisser pour déplacer, molette pour zoomer, clic droit pour tourner. Les flèches et les touches plus et moins sont également disponibles. Une liste de cabines est accessible dans les commandes."
+  return <div ref={root} tabIndex={0} role="region" aria-label="Navire en 3D. Glisser pour déplacer, molette pour zoomer, clic droit pour tourner. Cliquez sur un pont pour y descendre. Le plan 2D, accessible au clavier, est disponible dans les commandes."
     style={{ flex: 1,width: '100%',height: '100%',minHeight: 0,touchAction: 'none',outlineOffset: -3,cursor: 'grab' }}
     onContextMenu={event => event.preventDefault()}
     onPointerDown={event => {
@@ -94,8 +95,8 @@ export const BoatScene = memo(function BoatScene(props: BoatSceneProps) {
     }}>
     <Canvas orthographic camera={{ position: [-25,34,3],near: .1,far: 180,zoom: 14 }} frameloop="demand" dpr={[1,1.5]} gl={{ antialias: true,alpha: !!props.night,powerPreference: 'high-performance' }} fallback={<div role="status">Le rendu 3D est indisponible. Utilisez le bouton « Liste des cabines ».</div>}>
       <MapCamera motion={motion} viewport={viewport} height={(props.night ? nightDeckHeight(level,level,props.exploded) : deckHeight(level,level,props.exploded))+.12} labelsRef={labelsRef} dark={props.dark} night={props.night} reduceMotion={props.reduceMotion} />
-      {props.night ? <><hemisphereLight args={['#DCE7FF','#293A66',1.8]} /><directionalLight position={[-10,20,10]} color="#FFF1DA" intensity={2.2} /><directionalLight position={[12,6,-14]} color="#839EE8" intensity={1.3} /></> : <><ambientLight intensity={.7} /><directionalLight position={[-10,25,12]} intensity={.9} /></>}
-      <Vessel {...props} onSelect={selectCabin} onSelectPoi={selectPoi} labelsRef={labelsRef} motion={motion} />
+      {props.night ? <><hemisphereLight args={['#FFFFFF','#AFC4DA',2.3]} /><directionalLight position={[-10,22,12]} color="#FFF8EC" intensity={2.1} /><directionalLight position={[12,8,-14]} color="#DCE8F7" intensity={1.0} /></> : <><ambientLight intensity={.7} /><directionalLight position={[-10,25,12]} intensity={.9} /></>}
+      <Vessel {...props} onSelect={selectCabin} onSelectPoi={selectPoi} onSelectDeck={props.onSelectDeck ? selectDeck : undefined} labelsRef={labelsRef} motion={motion} />
     </Canvas>
   </div>;
 });

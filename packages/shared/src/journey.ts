@@ -56,6 +56,12 @@ export function crossingPrice(sailing: Sailing, search: JourneySearch) {
   const gabarit = ['car', 'van'].includes(search.vehicle) ? (search.vehicleLength === 'Plus de 5 m' ? 2500 : 0) + (search.vehicleHeight === 'Plus de 2,40 m' ? 3000 : search.vehicleHeight === '1,91 à 2,40 m' ? 1500 : 0) : 0;
   return gabarit + sailing.baseCents * search.adults + Math.round(sailing.baseCents / 2) * search.children + search.pets * 1700 + vehicle[search.vehicle] + 2400;
 }
+/** Retrouve une traversée du catalogue fictif à partir de son identifiant stable (demo:départ:arrivée:date:index). */
+export function demoSailingById(id: string): Sailing | null {
+  const [prefix, departure, arrival, date, index] = id.split(':');
+  if (prefix !== 'demo' || !departure || !arrival || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[0-2]$/.test(index ?? '')) return null;
+  return demoSailings({ ...defaultSearch(), departure, arrival, date }).find(sailing => sailing.id === id) ?? null;
+}
 export function resolveJourney(search: JourneySearch, sailingId: string): JourneyDetails | null {
   const sailing = demoSailings(search).find(s => s.id === sailingId);
   return sailing ? { sailing, search, crossingCents: crossingPrice(sailing, search) } : null;

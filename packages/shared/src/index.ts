@@ -8,3 +8,5 @@ export * from './selection-contract';
 export * from './places';
 export * from './plan-import';
 export * from './vessel-plan';
+export * from './reservation';
+export * from './cabin-neighbours';

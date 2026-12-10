@@ -4,30 +4,36 @@
 
 ## Essayer le parcours
 
-Démarrer PostgreSQL, l’API et le web selon le README, puis ouvrir `/` : choisir un dossier Famille, Duo ou Accès adapté, ouvrir le bateau, choisir exactement le nombre prévu et valider. Les numéros reviennent au dossier. Le bouton de guidage montre ensuite un trajet schématique vers la cabine ou un service.
+Démarrer PostgreSQL, l’API et le web selon le README, puis ouvrir `/` (ou `/?dossier=DEMO-FAMILLE-001`). L’accueil affiche le billet ; « Choisir mes cabines » ouvre le navire ; choisir exactement le nombre prévu et valider. Les cabines sont enregistrées sur le billet et l’accueil affiche la confirmation. « Me guider jusqu’à ma cabine » montre ensuite un trajet schématique.
 
 La page HTML indépendante `/integration-host.html` ouvre réellement `/embed` dans une iframe et reçoit les numéros par `postMessage`. Son code peut servir d’exemple à un intégrateur GWT ; il ne charge aucune bibliothèque GWT et ne remplace pas le moteur existant.
 
-L’ancien parcours de vente fictive est conservé à `/search` comme banc de test. Il ne fait plus partie de l’entrée principale du livrable web.
+L’ancien parcours de vente fictive (`/search`, `/checkout`…) et les écrans compte, groupe et équipage ont été retirés : le module part toujours d’un billet existant.
 
 ## API du mock
 
-Les appels utilisent la session passager de démonstration existante, envoyée dans `Authorization: Bearer …`. `DEMO_MODE=true` est requis pour les dossiers simulés. Ils ne contiennent aucune donnée personnelle réelle.
+Les appels utilisent la session passager de démonstration (`POST /demo/sessions`), envoyée dans `Authorization: Bearer …`. `DEMO_MODE=true` est requis pour les billets simulés. Ils ne contiennent aucune donnée personnelle réelle.
 
 | Appel | Comportement |
 | --- | --- |
-| `GET /selection/contexts/DEMO-FAMILLE-001` | Dossier de 6 voyageurs, exactement 2 cabines |
-| `GET /selection/contexts/DEMO-DUO-001` | Dossier de 2 voyageurs, exactement 1 cabine |
-| `GET /selection/contexts/DEMO-PMR-001` | Dossier de 2 voyageurs, 1 cabine adaptée |
-| `POST /selection/validate` | Reçoit `{ "contextId": "…", "cabinIds": ["6101", "6103"] }` |
+| `GET /demo/reservations` | Liste des billets de démonstration (sélecteur de l’accueil) |
+| `GET /reservations/:ref` | Billet complet : traversée, voyageurs, véhicule, cabines enregistrées (avec « choisie par » et « à côté de »), groupe, rôle dans le groupe (`captain`, `member` ou `null`), billet lié |
+| `GET /selection/contexts/:ref` | Contexte de choix : seul (`mode: "single"`) ou groupe (`mode: "group"`, quota cumulé, membres, `readOnly` pour un invité) |
+| `POST /selection/validate` | Reçoit `{ "contextId": "…", "cabinIds": ["5212", "5218"], "linkedRef": "DEMO-JULIE-001" }` (`linkedRef` facultatif) ; enregistre et renvoie `status: "recorded"` et, en groupe, `assignments` (cabines par billet) |
+| `GET /selection/neighbours?ref=…&linked=…&count=2` | Cabines voisines libres proposées autour des cabines du billet lié (`proposal`) et autres candidates (`candidates`) |
+| `POST /groups` | `{ "ref": "…" }` → crée un groupe, renvoie le code `MER-1234` (201) |
+| `POST /groups/join` | `{ "code": "mer 1234", "ref": "…" }` → rejoint (même traversée, 4 billets au plus) |
+| `POST /groups/:id/leave` | `{ "ref": "…" }` → quitte ; le capitaine dissout le groupe |
+| `GET /groups/:id` | Membres du groupe |
+| `POST /demo/reset` | Remet les données de démonstration à zéro |
 | `GET /vessels/mega-regina/plan` | Ponts, cabines, lieux, nœuds et liaisons ; source et statut illustratif explicites |
 | `POST /vessels/mega-regina/routes` | Reçoit `{ "from": "5-corridor-1", "to": "poi-palace", "stepFree": true }`, applique les incidents actifs et renvoie le trajet simulé |
 
-Le contexte contient `version`, `contextId`, `reservationId`, `journey`, `requiredCabinCount`, `availableCabinIds`, `expiresAt`. Le nombre et la liste proviennent du serveur. Le client ne peut pas les remplacer en envoyant une quantité, un voyage ou un prix différent.
+Le contexte contient `version`, `contextId`, `reservationId`, `journey`, `requiredCabinCount` (0 à 4 par billet, 16 en groupe), `availableCabinIds`, `currentCabinIds`, `fixedCabinIds`, `expiresAt`. Le nombre et la liste proviennent du serveur ; le client ne peut pas les remplacer.
 
-La validation contrôle le dossier et son groupe, l’expiration, le nombre exact, l’unicité, la capacité, le besoin adapté, la liste autorisée et la disponibilité courante en base. Elle renvoie le contexte, la réservation, le navire, la traversée et les identifiants choisis, avec un total indicatif recalculé côté serveur et `status: "selection"`.
+La validation contrôle le billet et son groupe, l’expiration, le nombre exact, l’unicité, la capacité, le besoin PMR, la liste autorisée et la disponibilité courante en base, dans une transaction. En groupe, seule la session du capitaine peut valider (403 pour un invité) et la répartition entre billets est calculée côté serveur : PMR d’abord, puis capitaine, puis invités par ordre d’arrivée, cabines proches regroupées.
 
-Une quantité incorrecte donne 400 ; une disponibilité modifiée, 409 ; un contexte absent, expiré ou appartenant à un autre groupe, 410. Le contexte dure 30 minutes et reste en mémoire du serveur de démonstration : après redémarrage de l’API, rouvrir le dossier. Aucun blocage ni réservation n’est créé. L’attribution définitive et la résolution de concurrence à cette étape restent du ressort du moteur de la compagnie.
+Une quantité incorrecte donne 400 ; une cabine prise entre-temps, 409 ; un contexte absent, expiré ou ouvert par une autre session, 410. Le contexte dure 30 minutes en mémoire du serveur de démonstration : après redémarrage de l’API, rouvrir le billet. Dans le système réel, l’enregistrement final restera du ressort du moteur de la compagnie.
 
 ## Contrat avec la page hôte
 

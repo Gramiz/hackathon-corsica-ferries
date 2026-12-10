@@ -2,8 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, apiUrl, getSession } from './api';
-import { useAccount } from './account-context';
-import { useReservation } from './reservation-context';
+import { notifyServerChange, useTrip } from './trip-context';
 import type { BoatState, Role } from '@corsica/shared';
 
 export function useBoatData(role: Role, group: string, sailingId = 'legacy') {
@@ -39,7 +38,7 @@ export function useBoatData(role: Role, group: string, sailingId = 'legacy') {
           try {
             const message = JSON.parse(event.data);
             if (message.type === 'connected') { setConnected(true); void refresh(); }
-            if (message.type === 'state.changed') void refresh();
+            if (message.type === 'state.changed') { void refresh(); notifyServerChange(); }
           } catch { /* Un message inconnu ne remplace jamais l’état courant. */ }
         };
         socket.onerror = () => socket?.close();
@@ -64,12 +63,10 @@ type Context = ReturnType<typeof useBoatData> & { group: string; setGroup: (grou
 const BoatContext = createContext<Context | null>(null);
 export function BoatProvider({ children }: { children: React.ReactNode }) {
   const [group, setGroup] = useState('CORSICA');
-  const { account } = useAccount();
-  useEffect(() => { setGroup(account?.groupId ?? 'CORSICA'); }, [account?.id]);
   const [destination, setDestination] = useState<string | null>(null);
   const [stepFree, setStepFree] = useState(true);
-  const { activeSailingId } = useReservation();
-  const data = useBoatData('passenger', group, activeSailingId);
+  const { view } = useTrip();
+  const data = useBoatData('passenger', group, view?.reservation.sailingId ?? 'legacy');
   return <BoatContext.Provider value={{ ...data, group, setGroup, destination, setDestination, stepFree, setStepFree }}>{children}</BoatContext.Provider>;
 }
 export function useBoat() { const context = useContext(BoatContext); if (!context) throw new Error('BoatProvider manquant'); return context; }

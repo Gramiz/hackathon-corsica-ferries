@@ -1,10 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
+/* Thème JOUR inspiré du site corsica-ferries.fr : fond clair, cartes blanches, jaune en aplat avec texte marine. */
+:root {
+  --cf-bg:#F4F5F9; --cf-card:#FFFFFF; --cf-navy:#252B6A; --cf-navy-2:#3B4186; --cf-ink:#252B6A; --cf-muted:#5A6190; --cf-line:#DDE1EC;
+  --cf-yellow:#FFED00; --cf-yellow-hover:#FFF35C; --cf-green:#1E8A5A; --cf-green-bg:#E3F4EB; --cf-danger:#A52B39;
+  --cf-pmr:#0A74DA; --cf-group:#7B4DD8; --cf-taken:#B9BFCC; --cf-radius:16px;
+  --cf-shadow:0 2px 6px rgba(37,43,106,.06),0 8px 24px rgba(37,43,106,.08);
+  --cf-font:Montserrat,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
 html,body,#root { height:100%; margin:0; }
-html { color-scheme:dark; }
-body { background:#101A3A; color:#F4F6FC; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:#536080 #101A3A; }
-::selection { background:#FFED00; color:#252B6A; }
-input,textarea { caret-color:#FFED00; accent-color:#FFED00; }
+html { color-scheme:light; }
+body { background:var(--cf-bg); color:var(--cf-ink); font-family:var(--cf-font); -webkit-font-smoothing:antialiased; }
+#root,#root * { font-family:var(--cf-font); }
+* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:#B9C0D8 var(--cf-bg); }
+::selection { background:var(--cf-yellow); color:var(--cf-navy); }
+input,textarea { caret-color:var(--cf-navy); accent-color:var(--cf-navy); }
 button,[role="button"],a { -webkit-tap-highlight-color:transparent; }
 a { text-underline-offset:3px; }
-button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-visible { outline:2px solid #FFED00; outline-offset:3px; }
-@media(prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; } }
+button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[tabindex="0"]:focus-visible { outline:2px solid var(--cf-navy); outline-offset:3px; }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+@media(prefers-reduced-motion:no-preference) { [role="button"],[role="link"],[role="radio"] { transition:background-color .2s ease-out,color .2s ease-out,box-shadow .2s ease-out,transform .2s cubic-bezier(.2,.8,.2,1); } }
+
+/* En-tête du site */
+.cf-header { position:relative; z-index:20; display:flex; align-items:stretch; min-height:72px; background:#FFFFFF; box-shadow:0 1px 0 var(--cf-line); }
+.cf-logo { display:flex; align-items:center; justify-content:center; padding:0 28px; background:var(--cf-yellow); color:var(--cf-navy); text-decoration:none; font-family:Georgia,"Times New Roman",serif !important; font-weight:700; font-size:27px; letter-spacing:-.6px; white-space:nowrap; min-width:220px; }
+.cf-nav { flex:1; display:flex; align-items:center; gap:8px; padding:0 24px; }
+.cf-nav a { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; color:var(--cf-navy); text-decoration:none; font-weight:700; font-size:14px; letter-spacing:.3px; text-transform:uppercase; border-bottom:3px solid transparent; }
+.cf-nav a[aria-current="page"] { border-bottom-color:var(--cf-yellow); }
+.cf-nav a:hover { background:var(--cf-bg); }
+.cf-account { display:flex; align-items:center; gap:10px; padding:0 24px 0 12px; color:var(--cf-navy); font-weight:700; font-size:14px; text-transform:uppercase; }
+.cf-avatar { width:40px; height:40px; border-radius:50%; background:var(--cf-navy); color:var(--cf-yellow); display:inline-flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; letter-spacing:.5px; flex-shrink:0; }
+@media (max-width:700px) {
+  .cf-header { min-height:60px; }
+  .cf-logo { min-width:0; padding:0 16px; font-size:21px; }
+  .cf-nav { padding:0 4px; }
+  .cf-nav a { font-size:12px; padding:0 8px; }
+  .cf-account { padding:0 14px 0 4px; }
+  .cf-account-name { display:none; }
+  .cf-avatar { width:36px; height:36px; font-size:13px; }
+}
+
+/* Boutons et liens communs */
+.cf-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:48px; padding:12px 22px; border-radius:10px; border:0; background:var(--cf-yellow); color:var(--cf-navy); font-size:14px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; cursor:pointer; transition:background-color .18s ease-out,transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s ease-out; }
+.cf-btn:hover:not(:disabled) { background:var(--cf-yellow-hover); transform:translateY(-1px); box-shadow:0 6px 14px rgba(37,43,106,.14); }
+.cf-btn:active:not(:disabled) { transform:scale(.98); }
+.cf-btn:disabled { opacity:.5; cursor:default; }
+.cf-btn--big { min-height:56px; font-size:15px; align-self:stretch; }
+.cf-btn--ghost { background:#FFFFFF; border:2px solid var(--cf-navy); }
+.cf-btn--ghost:hover:not(:disabled) { background:var(--cf-bg); }
+.cf-btn--small { min-height:40px; padding:8px 14px; font-size:12px; }
+.cf-link { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0; border:0; background:none; color:var(--cf-navy); font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:4px; cursor:pointer; text-align:left; }
+.cf-link:hover:not(:disabled) { text-decoration:none; }
+.cf-link:disabled { opacity:.5; cursor:default; }
+.cf-link--quiet { font-weight:600; color:var(--cf-muted); font-size:13px; }
+
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+/* Expo bloque le défilement du body : la page d'accueil défile dans son propre conteneur. */
+.cf-page-scroll { display:flex; flex-direction:column; height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior-y:contain; background:var(--cf-bg); }
+.cf-page-scroll>.cf-header { position:sticky; top:0; z-index:20; flex-shrink:0; }

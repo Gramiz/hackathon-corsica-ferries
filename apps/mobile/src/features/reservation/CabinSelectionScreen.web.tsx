@@ -1,194 +1,343 @@
-import { notify } from '../../lib/notify';
 import React, { Component, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { cabins as planCabins, shipDecks, formatPrice, type CabinGroupProposal, type CabinSelectionResult, type ShipDeckId } from '@corsica/shared';
+import {
+  cabins as planCabins, contextSelectionIssue, initialsOf, proposeNeighbourCabins, shipDecks,
+  type CabinSelectionResult, type NeighbourProposal, type SelectionMember, type ShipDeckId,
+} from '@corsica/shared';
 import { useBoat } from '../../lib/boat-context';
 import { useReservation } from '../../lib/reservation-context';
-import { useColors } from '../../theme';
-import { Action, Body } from '../../components/ui';
-import { Icon } from '../../components/Icon';
-import { Panel } from './components';
-import { initialBoatView, maxZoom, minZoom, planTilt, toX, toZ, type BoatView } from './boat/boat-view';
-import { shipPois } from './boat/ship-pois';
-import { ShipPlacesList, poiIcon } from './boat/ShipPlacesList';
-import { GroupCabinChooser } from './GroupCabinChooser';
-import { CabinList } from './CabinChoice';
-import './night-reservation.css';
+import { useTrip } from '../../lib/trip-context';
 import { api } from '../../lib/api';
+import { Icon } from '../../components/Icon';
+import { SiteHeader } from '../../components/SiteHeader';
+import { initialBoatView, maxZoom, minZoom, planTilt, type BoatView } from './boat/boat-view';
+import { cabinState } from './boat/CabinMeshes';
+import { DeckPlan2D } from './DeckPlan2D';
+import './cabin-selection.css';
 
 const Scene = lazy(() => import('./BoatScene').then(module => ({ default: module.BoatScene })));
-const defaultView = initialBoatView;
 class SceneBoundary extends Component<{ children: React.ReactNode; onFallback: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 }}><Text style={{ color: '#F4F6FC', fontSize: 18, textAlign: 'center' }}>Le plan 3D n’a pas pu être affiché. Vous pouvez choisir vos cabines dans la liste.</Text><Action title="Choisir dans la liste" onPress={this.props.onFallback} /></View> : this.props.children; }
+  render() { return this.state.failed ? <div className="cs-fallback"><p>Le navire en 3D n’a pas pu être affiché sur cet appareil.</p><button className="cf-btn" onClick={this.props.onFallback}>Afficher le plan 2D</button></div> : this.props.children; }
 }
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
+function useMedia(query: string) {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => { const media = window.matchMedia(query); const update = () => setMatches(media.matches); update(); media.addEventListener('change', update); return () => media.removeEventListener('change', update); }, [query]);
+  return matches;
+}
+
 export default function CabinSelectionScreen({ onComplete, onCancel }: { onComplete?: (result: CabinSelectionResult) => void; onCancel?: () => void } = {}) {
-  const c = useColors();
-  const { width }=useWindowDimensions(); const desktop=Platform.OS==='web' && width>=1100;
-  const compactWide=!desktop && width>=500;
-  const defaultCamera = desktop ? { ...defaultView,yaw: .52,tilt: .88,zoom: 1.08 } : compactWide ? { ...defaultView,yaw: .22,tilt: .78,zoom: 1.04 } : { ...defaultView,yaw: -.95,tilt: .86,zoom: 1.1 };
-  const { state, error, loading, group, refresh, setDestination } = useBoat();
-  const { sailing, search, selected, setSelected,selectionContext,acceptSelection } = useReservation();
+  const trip = useTrip();
+  const { selectionContext: context, selected, setSelected, openSelection, closeSelection, acceptSelection } = useReservation();
+  const { state, error: boatError, refresh: refreshBoat } = useBoat();
+  const desktop = useMedia('(min-width: 900px)');
+  const reduceMotion = useMedia('(prefers-reduced-motion: reduce)');
+  const defaultCamera = useMemo<BoatView>(() => desktop ? { ...initialBoatView, yaw: .52, tilt: .9, zoom: 1.02 } : { ...initialBoatView, yaw: -.95, tilt: .86, zoom: 1.05 }, [desktop]);
+  const [view, setView] = useState<BoatView>(defaultCamera);
+  useEffect(() => { setView(previous => ({ ...defaultCamera, tilt: previous.tilt > 1.5 ? planTilt : defaultCamera.tilt })); }, [defaultCamera]);
+  const [mode, setMode] = useState<'3d' | '2d'>('3d');
   const [deckId, setDeckId] = useState<ShipDeckId>('5');
-  const [view, setView] = useState<BoatView>(() => ({ ...defaultCamera }));
-  const [list, setList] = useState(false);
-  const [panel, setPanel] = useState<'decks' | 'filters' | 'group' | 'places' | null>(null);
-  const [focusedPoi, setFocusedPoi] = useState<string | null>(null);
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const lastCabinDeck = useRef<ShipDeckId>('5');
-  const lastCabinView = useRef<BoatView>({ ...defaultCamera });
-  const previousFraming=useRef(`${desktop}:${compactWide}`);
-  useEffect(()=>{
-    if(previousFraming.current!==`${desktop}:${compactWide}`) { previousFraming.current=`${desktop}:${compactWide}`; setView({...defaultCamera}); lastCabinView.current={...defaultCamera}; }
-  },[desktop,compactWide]);
-  const [focused, setFocused] = useState<string | null>(null);
   const [exploded, setExploded] = useState(false);
-  const [windowOnly, setWindowOnly] = useState(false);
-  const [adaptedOnly, setAdaptedOnly] = useState(false);
+  const [pmrOnly, setPmrOnly] = useState(false);
+  const [seaView, setSeaView] = useState(false);
+  const [focused, setFocused] = useState<string | null>(null);
   const [message, setMessage] = useState('');
-  const [validating,setValidating] = useState(false);
-  const continuing = useRef(false);
-  const summaryRef=useRef<HTMLElement>(null);
-  const [summaryHeight,setSummaryHeight]=useState(180);
-  useLayoutEffect(()=>{
-    const node=summaryRef.current; if(!node) return;
-    const update=()=>setSummaryHeight(previous=>Math.abs(previous-node.getBoundingClientRect().height)<1 ? previous : node.getBoundingClientRect().height);
-    const observer=new ResizeObserver(update); observer.observe(node); update();
-    return ()=>observer.disconnect();
-  },[sailing?.id]);
-  const cabins = state?.cabins ?? planCabins;
-  const occupiedList = useMemo(() => [...new Set([...(state?.occupiedCabinIds ?? []), ...cabins.filter(cabin => selectionContext && !selectionContext.availableCabinIds.includes(cabin.id)).map(cabin => cabin.id)])], [state?.occupiedCabinIds, cabins, selectionContext]);
-  const requiredCount = selectionContext?.requiredCabinCount;
+  const [validating, setValidating] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [zoom2d, setZoom2d] = useState(1);
+  const [linked, setLinked] = useState<NeighbourProposal['linked'] | null>(null);
+  const [candidates, setCandidates] = useState<string[]>([]);
+  const [proposal, setProposal] = useState<string[]>([]);
+  const sheet = useRef<HTMLElement>(null);
+  const [sheetHeight, setSheetHeight] = useState(150);
+
+  // Contexte du moteur de réservation : chargé ici si la page est ouverte directement.
+  useEffect(() => {
+    if (context || trip.loading) return;
+    let active = true;
+    trip.loadSelection().then(next => { if (active) openSelection(next); }).catch(issue => { if (active) setLoadError(issue instanceof Error ? issue.message : 'Votre billet est indisponible.'); });
+    return () => { active = false; };
+  }, [context, trip.loading, trip.ref]);
+  const readOnly = !!context?.readOnly;
+  const group = context?.mode === 'group';
+  const required = context?.requiredCabinCount ?? 0;
+  const accessibleRequired = !!context?.accessibleRequired;
+  useEffect(() => { if (accessibleRequired) setPmrOnly(true); }, [accessibleRequired, context?.contextId]);
+  // Ouvre le pont des cabines déjà choisies (ou de celles des proches).
+  useEffect(() => {
+    if (!context) return;
+    const first = [...(context.currentCabinIds ?? []), ...(context.fixedCabinIds ?? []), ...(trip.view?.linked?.cabinIds ?? [])].map(id => planCabins.find(cabin => cabin.id === id)).find(Boolean);
+    if (first) setDeckId(String(first.deck) as ShipDeckId);
+  }, [context?.contextId]);
+  // Dossier déjà lié (cas Julie) : on recharge ses cabines à l'ouverture.
+  useEffect(() => {
+    const ref = trip.view?.linked?.ref;
+    if (!context || group || !ref) return;
+    void linkReservation(ref, false);
+  }, [context?.contextId]);
+  useLayoutEffect(() => {
+    const node = sheet.current; if (!node || desktop) return;
+    const update = () => setSheetHeight(Math.round(node.getBoundingClientRect().height));
+    const observer = new ResizeObserver(update); observer.observe(node); update();
+    return () => observer.disconnect();
+  }, [desktop, context?.contextId]);
+
+  const catalog = state?.cabins ?? planCabins;
+  const available = useMemo(() => new Set(context?.availableCabinIds ?? []), [context]);
+  const groupMembers = trip.view?.group?.members ?? [];
+  const mine = useMemo(() => new Set(trip.view?.cabins.map(cabin => cabin.id) ?? []), [trip.view]);
+  // Cabines des proches (violet) : invités du groupe, dossier lié ; en lecture seule, tout le groupe sauf moi.
+  const { relatives, owners } = useMemo(() => {
+    const relatives = new Map<string, string>(); const owners = new Map<string, string>();
+    for (const member of context?.members ?? []) for (const id of member.fixedCabinIds) { relatives.set(id, member.initials); owners.set(id, member.holderName); }
+    if (readOnly) for (const member of groupMembers) for (const id of member.cabinIds) if (!mine.has(id)) { relatives.set(id, member.initials); owners.set(id, member.holderName); }
+    if (linked) for (const id of linked.cabinIds) { relatives.set(id, initialsOf(linked.holderName)); owners.set(id, linked.holderName); }
+    return { relatives, owners };
+  }, [context, readOnly, groupMembers, mine, linked]);
+  const shown = useMemo(() => readOnly ? [...mine] : selected, [readOnly, mine, selected]);
+  const selectedSet = useMemo(() => new Set(shown), [shown]);
+  const occupiedList = useMemo(() => catalog.filter(cabin => !available.has(cabin.id) && !selectedSet.has(cabin.id) && !relatives.has(cabin.id)).map(cabin => cabin.id), [catalog, available, selectedSet, relatives]);
   const occupied = useMemo(() => new Set(occupiedList), [occupiedList]);
-  const allowed = useMemo(() => cabins.filter(cabin => (!windowOnly || cabin.window) && (!adaptedOnly || cabin.accessible)), [cabins, windowOnly, adaptedOnly]);
-  const compatibleIds = useMemo(() => allowed.map(c => c.id), [allowed]);
-  const allowedIds = useMemo(() => new Set(compatibleIds), [compatibleIds]);
-  const available = allowed.filter(c => !occupied.has(c.id));
-  const deck = shipDecks.find(d => d.id === deckId)!;
-  const poi = shipPois.find(item => item.id === focusedPoi);
-  const planView = view.tilt > 1.5;
-  const current = cabins.find(cabin => cabin.id === focused);
-  const onDeck = cabins.filter(cabin => String(cabin.deck) === deckId);
-  const selectedCabins = cabins.filter(cabin => selected.includes(cabin.id));
-  const cabinPrice = selectedCabins.reduce((sum,cabin) => sum + cabin.priceCents,0);
-  const people = search.adults + search.children + search.babies;
-  const needsAdapted = search.accessible && !selectedCabins.some(cabin => cabin.accessible);
-  const enough = (!requiredCount || selected.length === requiredCount) && selectedCabins.reduce((sum,cabin) => sum + cabin.capacity,0) >= people && !needsAdapted;
-  const blockedEdges = useMemo(() => state?.incidents.filter(incident => incident.active).map(incident => incident.edgeId) ?? [],[state?.incidents]);
-  useEffect(() => {
-    if (!state) return;
-    setSelected(ids => {
-      const valid = ids.filter(id => !state.occupiedCabinIds.includes(id));
-      return valid.length === ids.length ? ids : valid;
-    });
-  }, [state?.occupiedCabinIds, setSelected]);
-  useEffect(() => {
-    // On the web React Native reports true unconditionally: keep the explicit
-    // accessible-list button, without replacing the boat for every visitor.
-    if (Platform.OS !== 'web') AccessibilityInfo.isScreenReaderEnabled().then(enabled => { if (enabled) setList(true); });
-  }, []);
-  useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled().then(value => { if (mounted) setReduceMotion(value); });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { mounted = false; subscription.remove(); };
-  }, []);
-  function pick(id: string) {
-    const cabin = cabins.find(item => item.id === id); if (!cabin) return;
-    if (String(cabin.deck)!==deckId) setDeckId(String(cabin.deck) as ShipDeckId);
-    setFocused(id); setFocusedPoi(null); setMessage('');
-    setView(previous => ({ ...previous,panX: toX(cabin.x+cabin.width/2),panZ: toZ(cabin.y+cabin.height/2),zoom: Math.max(previous.zoom,2.2) }));
-  }
+  const compatibleList = useMemo(() => catalog.filter(cabin => (!pmrOnly || cabin.accessible) && (!seaView || cabin.window)).map(cabin => cabin.id), [catalog, pmrOnly, seaView]);
+  const compatible = useMemo(() => new Set(compatibleList), [compatibleList]);
+  const highlightSet = useMemo(() => new Set(candidates.filter(id => available.has(id) && !selectedSet.has(id))), [candidates, available, selectedSet]);
+  const relativesRecord = useMemo(() => Object.fromEntries(relatives), [relatives]);
+  const highlightList = useMemo(() => [...highlightSet], [highlightSet]);
+  const deck = shipDecks.find(item => item.id === deckId)!;
+  const onDeck = useMemo(() => catalog.filter(cabin => String(cabin.deck) === deckId), [catalog, deckId]);
+  const selectedCabins = catalog.filter(cabin => selected.includes(cabin.id));
+  const issue = context && !readOnly && selected.length === required ? contextSelectionIssue(context, selected) : null;
+  const canValidate = !!context && !readOnly && required > 0 && selected.length === required && !issue && !validating;
+  const focusedCabin = catalog.find(cabin => cabin.id === focused);
+  const sailing = context?.journey.sailing;
+  const linkedDeckFree = (deckLevel: string) => catalog.filter(cabin => String(cabin.deck) === deckLevel && available.has(cabin.id) && !selectedSet.has(cabin.id)).length;
+
+  function say(text: string) { setMessage(text); if (text) AccessibilityInfo.announceForAccessibility(text); }
+  function changeDeck(id: ShipDeckId) { setDeckId(id); setFocused(null); }
   function toggleCabin(id: string) {
-    const removing = selected.includes(id);
-    if (!removing && (occupied.has(id) || !allowedIds.has(id))) { setMessage('Cette cabine est prise ou ne correspond pas à vos préférences.'); return; }
-    if (!removing && selected.length >= (requiredCount ?? 4)) { setMessage(requiredCount ? `Votre réservation prévoit exactement ${requiredCount} cabine${requiredCount > 1 ? 's' : ''}. Retirez une cabine pour la remplacer.` : 'Vous pouvez sélectionner jusqu’à quatre cabines pour cette réservation.'); return; }
-    setSelected(ids => removing ? ids.filter(previous => previous!==id) : ids.includes(id) ? ids : [...ids,id]);
-    setMessage('');
-    AccessibilityInfo.announceForAccessibility(`Cabine ${id} ${removing ? 'retirée de' : 'ajoutée à'} votre sélection.`);
+    const cabin = catalog.find(item => item.id === id); if (!cabin || !context) return;
+    setFocused(id);
+    if (String(cabin.deck) !== deckId) setDeckId(String(cabin.deck) as ShipDeckId);
+    if (readOnly) { say(mine.has(id) ? `Cabine ${id} : la vôtre, choisie par le capitaine.` : relatives.has(id) ? `Cabine ${id} : ${owners.get(id)}.` : 'Seul le capitaine du groupe choisit les cabines.'); return; }
+    if (selected.includes(id)) { setSelected(ids => ids.filter(item => item !== id)); say(`Cabine ${id} retirée de votre sélection.`); return; }
+    if (relatives.has(id)) { say(`Cabine ${id} : déjà attribuée à ${owners.get(id)}.`); return; }
+    if (!available.has(id)) { say(`La cabine ${id} est déjà réservée.`); return; }
+    if (!compatible.has(id)) { say(`La cabine ${id} ne correspond pas à vos filtres (${[pmrOnly && 'PMR', seaView && 'vue mer'].filter(Boolean).join(', ')}).`); return; }
+    if (!required) { say('Ce billet ne comprend pas de cabine à choisir.'); return; }
+    if (selected.length >= required) { say(`Vous avez déjà choisi ${plural(required, 'cabine')}. Retirez-en une pour la remplacer.`); return; }
+    setSelected(ids => [...ids, id]);
+    say(`Cabine ${id} ajoutée : ${selected.length + 1} / ${required}.`);
   }
-  function applyProposal(proposal: CabinGroupProposal) {
-    const chosen = cabins.filter(cabin => proposal.cabinIds.includes(cabin.id));
-    if (!state || error || chosen.length!==proposal.cabinIds.length || (requiredCount && chosen.length !== requiredCount) || chosen.some(cabin => occupied.has(cabin.id)) || chosen.reduce((sum,cabin) => sum+cabin.priceCents,0)!==proposal.priceCents) {
-      setPanel(null); setMessage('Les disponibilités ou les tarifs ont changé. Relancez une recherche de cabines proches.'); return;
-    }
-    setSelected(proposal.cabinIds); setDeckId(String(proposal.deck) as ShipDeckId); lastCabinDeck.current=String(proposal.deck) as ShipDeckId;
-    if (chosen.some(cabin => !cabin.window)) setWindowOnly(false);
-    if (chosen.some(cabin => !cabin.accessible)) setAdaptedOnly(false);
-    setFocused(null); setFocusedPoi(null); setPanel(null);
-    setView({ ...defaultCamera });
-    setMessage(`${chosen.length} cabines sélectionnées sur le pont ${proposal.deck}. Vous pouvez modifier ce choix.`);
-    AccessibilityInfo.announceForAccessibility(`${chosen.length} cabines sélectionnées, pont ${proposal.deck}.`);
-  }
-  async function continueSelection() {
-    if (continuing.current || !enough || !state || error || !sailing) return;
-    if (!selectionContext) { router.push('/checkout'); return; }
-    continuing.current = true; setValidating(true);
+  async function linkReservation(ref: string, announce = true) {
+    if (!context) return;
     try {
-      const result = await api<CabinSelectionResult>('/selection/validate','passenger',group,{ method: 'POST',body: JSON.stringify({ contextId: selectionContext.contextId,cabinIds: selected }) });
-      acceptSelection(result); if (onComplete) onComplete(result); else router.replace('/integration-demo');
-    } catch (issue) { notify.alert('Sélection à vérifier',issue instanceof Error ? issue.message : 'Réessayez après actualisation.'); void refresh(); }
-    finally { continuing.current=false; setValidating(false); }
+      const result = await api<NeighbourProposal>(`/selection/neighbours?ref=${encodeURIComponent(context.reservationId)}&linked=${encodeURIComponent(ref.trim())}&count=${Math.max(1, required)}`, 'passenger', 'CORSICA');
+      setLinked(result.linked); setCandidates(result.candidates); setProposal(result.proposal);
+      const first = planCabins.find(cabin => cabin.id === result.linked.cabinIds[0]);
+      if (first) changeDeck(String(first.deck) as ShipDeckId);
+      if (announce) say(result.linked.cabinIds.length ? `Cabines de ${result.linked.holderName} affichées en violet : ${result.linked.cabinIds.join(', ')}.` : `${result.linked.holderName} n’a pas encore choisi de cabine.`);
+      return result;
+    } catch (failure) { if (announce) throw failure; }
   }
-  function changeDeck(next: number) {
-    const nextDeck = shipDecks[next];
-    if (!nextDeck) return;
-    if (deck.cabins && !focusedPoi) lastCabinView.current = { ...view };
-    if (nextDeck.cabins) lastCabinDeck.current = nextDeck.id;
-    setDeckId(nextDeck.id); setFocused(null); setFocusedPoi(null);
-  }
-  function locatePoi(id: string) {
-    const target = shipPois.find(item => item.id === id); if (!target) return;
-    if (deck.cabins && !focusedPoi) {
-      lastCabinDeck.current = deckId; lastCabinView.current = { ...view };
+  function applyProposal() {
+    if (!context) return;
+    let ids = proposal.filter(id => available.has(id));
+    if (group || !ids.length) {
+      const anchors = [...relatives.keys()];
+      const result = proposeNeighbourCabins(anchors, required, context.availableCabinIds.filter(id => !relatives.has(id)), catalog);
+      ids = result.proposal; setCandidates(result.candidates);
     }
-    setDeckId(target.deck); setFocused(null); setFocusedPoi(id); setList(false); setPanel(null);
-    setView(previous => ({ ...previous, panX: toX(target.x), panZ: toZ(target.y), zoom: 1.85 }));
-    AccessibilityInfo.announceForAccessibility(`${target.label}, pont ${target.deck}, emplacement approximatif affiché.`);
+    if (!ids.length) { say('Aucune cabine voisine libre : choisissez sur le plan.'); return; }
+    if (ids.some(id => !compatible.has(id))) { setPmrOnly(false); setSeaView(false); }
+    setSelected(ids.slice(0, required));
+    const first = planCabins.find(cabin => cabin.id === ids[0]);
+    if (first) changeDeck(String(first.deck) as ShipDeckId);
+    const who = linked?.holderName ?? 'vos proches';
+    say(`${plural(Math.min(ids.length, required), 'cabine')} voisine${ids.length > 1 ? 's' : ''} de ${who} sélectionnée${ids.length > 1 ? 's' : ''} : ${ids.slice(0, required).join(', ')}. Vous pouvez modifier ce choix.`);
   }
-  function returnToCabins() {
-    changeDeck(shipDecks.findIndex(item => item.id === lastCabinDeck.current));
-    setView({ ...lastCabinView.current });
+  async function validate() {
+    if (!context || !canValidate) return;
+    setValidating(true); setMessage('');
+    try {
+      const body = { contextId: context.contextId, cabinIds: selected, ...(group ? {} : { linkedRef: linked?.ref ?? null }) };
+      const result = await api<CabinSelectionResult>('/selection/validate', 'passenger', 'CORSICA', { method: 'POST', body: JSON.stringify(body) });
+      acceptSelection(result);
+      if (onComplete) { onComplete(result); return; }
+      trip.markRecorded(); await trip.refresh(); void refreshBoat();
+      closeSelection(); goHome();
+    } catch (failure) {
+      say(failure instanceof Error ? failure.message : 'L’enregistrement a échoué. Réessayez.');
+      // Disponibilités à jour : on garde les cabines encore libres.
+      try { const next = await trip.loadSelection(); const keep = selected.filter(id => next.availableCabinIds.includes(id)); openSelection(next); setSelected(keep); } catch { /* le message reste affiché */ }
+    } finally { setValidating(false); }
   }
-  if (!sailing) return <main className="night-empty"><Icon name="ferry" size={48} color="#FFED00" /><h1>Votre traversée commence ici.</h1><p>Choisissez un départ pour explorer le bateau et trouver votre cabine.</p><button className="night-primary" onClick={() => router.replace('/')}>Rechercher une traversée</button></main>;
-  const capacity=selectedCabins.reduce((sum,cabin) => sum+cabin.capacity,0);
-  const ready=!!state && !error && !loading && !validating;
-  const padding={ top: desktop ? 100 : 190,bottom: desktop ? 120 : summaryHeight+92,fitBottom: desktop ? 120 : 340,spanX: compactWide ? 36 : undefined,spanY: compactWide ? 14 : undefined,left: desktop ? 350 : 0,right: desktop ? 205 : 0 };
-  const closeDetails=() => { setFocused(null); setFocusedPoi(null); };
-  const summary=<>
-    {!current && !poi && <div className="night-intro"><h1>Votre cabine,<br />votre traversée.</h1><div className="night-passengers"><Icon name="people" size={25} color="currentColor" />{people} voyageur{people>1?'s':''}</div></div>}
-    {poi ? <div className="night-detail"><div className="night-detail-heading"><Icon name={poiIcon[poi.category]} size={24} color="#FFED00" /><h2>{poi.label}</h2><button className="night-icon" aria-label="Fermer la fiche du lieu" onClick={closeDetails}><Icon name="close" color="currentColor" /></button></div><p>Pont {poi.deck}</p><p className="night-muted">{poi.detail}</p>{!onComplete && !['access','exit'].includes(poi.category) && <button className="night-primary" onClick={() => { setDestination(`poi:${poi.id}`); router.push('/guidance'); }}>Y aller<Icon name="arrow" color="currentColor" /></button>}<button className="night-link" onClick={returnToCabins}>Revenir aux cabines</button></div> : current ? <div className="night-detail"><div className="night-detail-heading"><h2>Cabine {current.id}</h2><button className="night-icon" aria-label="Fermer la fiche de cabine" onClick={closeDetails}><Icon name="close" color="currentColor" /></button></div><p>Pont {current.deck} · {current.capacity} couchages</p><p className="night-muted">{current.window ? 'Avec hublot' : 'Cabine intérieure'}{current.accessible ? ' · Adaptée (démo)' : ''}</p><div className="night-cabin-price"><span>{occupied.has(current.id) ? 'Déjà prise' : !allowedIds.has(current.id) ? 'Hors préférences' : selected.includes(current.id) ? 'Dans votre sélection' : 'Disponible'}</span><strong>{formatPrice(current.priceCents)}</strong></div><button className="night-secondary" disabled={!selected.includes(current.id) && (occupied.has(current.id) || !allowedIds.has(current.id) || selected.length>=4)} onClick={() => toggleCabin(current.id)}><Icon name={selected.includes(current.id) ? 'minus' : 'plus'} size={18} color="currentColor" />{selected.includes(current.id) ? 'Retirer cette cabine' : 'Ajouter à ma sélection'}</button></div> : null}
-    <div className="night-selection">
-      {!!requiredCount && !selected.length && <p className="night-quota">{requiredCount} cabine{requiredCount > 1 ? 's' : ''} à choisir dans votre dossier</p>}
-      {!!selected.length && <><p className="night-muted">Vos cabines sélectionnées</p><div className="night-cabin-tags">{selectedCabins.map(cabin => <button key={cabin.id} aria-label={`Voir la cabine sélectionnée ${cabin.id}`} onClick={() => pick(cabin.id)}><Icon name="bed" size={19} color="currentColor" />{cabin.id}</button>)}</div><div className="night-selection-meta"><span><Icon name="layers" size={20} color="currentColor" />{[...new Set(selectedCabins.map(cabin => cabin.deck))].length===1 ? `Pont ${selectedCabins[0]!.deck}` : 'Plusieurs ponts'}</span><span><Icon name="bed" size={20} color="currentColor" />{capacity} couchages</span></div></>}
-      {!selected.length && !current && !poi && <p className="night-help">{requiredCount ? `Choisissez les ${requiredCount} cabine${requiredCount > 1 ? 's' : ''} prévues dans votre réservation.` : 'Choisissez une cabine sur le bateau, ou trouvez des cabines proches pour votre groupe.'}</p>}
-      {!!message && <p className="night-message night-proposal-message" role="status">{message}</p>}
-      {!!selected.length && <div className="night-total"><span className="night-muted">{requiredCount ? `${selected.length} / ${requiredCount} cabine${requiredCount > 1 ? 's choisies' : ' choisie'}` : 'Total cabines'}</span><strong>{formatPrice(cabinPrice)}</strong><small>{requiredCount ? 'Tarif indicatif de démonstration' : 'Hors traversée et véhicule'}</small></div>}
-      {needsAdapted && !!selected.length && <p className="night-message" role="status">Ajoutez au moins une cabine adaptée.</p>}
-      {!enough && !!selected.length && !needsAdapted && !requiredCount && <p className="night-message" role="status">Ajoutez une cabine pour accueillir les {people} voyageurs.</p>}
-      {!!requiredCount && selected.length !== requiredCount && !!selected.length && <p className="night-message" role="status">Choisissez encore {Math.max(0,requiredCount-selected.length)} cabine(s) pour compléter le dossier.</p>}
-      {!!selected.length ? <button className="night-primary" disabled={!enough || !ready} onClick={() => void continueSelection()}>{validating ? 'Vérification…' : selectionContext ? 'Valider ces cabines' : 'Continuer la réservation'}<Icon name="arrow" size={20} color="currentColor" /></button> : <button className="night-primary" onClick={() => setPanel('group')}><Icon name="people" size={21} color="currentColor" />Voyager ensemble</button>}
-      <button className="night-link" onClick={() => setPanel('group')}>{selected.length ? 'Modifier la proposition' : 'Trouver des cabines proches'}</button>
+  function back() { if (onCancel) onCancel(); else { closeSelection(); goHome(); } }
+  function showMode(next: '3d' | '2d') {
+    setMode(next);
+    setView(previous => ({ ...previous, tilt: next === '2d' ? planTilt : defaultCamera.tilt }));
+  }
+
+  // Dans une iframe (/embed), la page hôte garde son propre en-tête.
+  const embedded = !!onComplete;
+  if (!context) return <div className="cs-page">{!embedded && <SiteHeader current={false} />}<main className="cs-empty">
+    {loadError ? <><h1>Plan indisponible</h1><p>{loadError}</p><button className="cf-btn" onClick={back}>Revenir à mon billet</button></> : <><div className="cs-spinner" aria-hidden="true" /><p role="status">Préparation du navire…</p></>}
+  </main></div>;
+
+  const padding = desktop ? { top: 92, bottom: 76, fitBottom: 76, spanX: 34, spanY: 15 } : { top: 136, bottom: sheetHeight + 56, fitBottom: sheetHeight + 56 };
+  const counter = <div className="cs-counter" aria-live="polite">
+    <div className="cs-counter-figure"><strong>{readOnly ? mine.size : selected.length}</strong><span>/ {readOnly ? (trip.view?.reservation.cabinCount ?? 0) : required}</span></div>
+    <div className="cs-counter-text"><span>{readOnly ? 'cabines attribuées à votre billet' : (required > 1 ? 'cabines choisies' : 'cabine choisie')}</span>
+      {!readOnly && required > 0 && <span className="cs-progress" aria-hidden="true"><span style={{ width: `${Math.min(100, selected.length / required * 100)}%` }} /></span>}</div>
+  </div>;
+  const pills = !!shown.length && <ul className="cs-pills" aria-label="Cabines sélectionnées">{catalog.filter(cabin => selectedSet.has(cabin.id)).map(cabin => <li key={cabin.id}>
+    <button onClick={() => { changeDeck(String(cabin.deck) as ShipDeckId); setFocused(cabin.id); }} aria-label={`Voir la cabine ${cabin.id}, pont ${cabin.deck}`}><strong>{cabin.id}</strong><span>Pont {cabin.deck}</span></button>
+    {!readOnly && <button className="cs-pill-remove" aria-label={`Retirer la cabine ${cabin.id}`} onClick={() => toggleCabin(cabin.id)}><Icon name="close" size={16} color="currentColor" /></button>}
+  </li>)}</ul>;
+  const validateButton = !readOnly && required > 0 && <button className="cf-btn cs-validate" disabled={!canValidate} onClick={() => void validate()}>
+    {validating ? 'Enregistrement…' : 'Valider'}<Icon name="check" size={20} color="currentColor" />
+  </button>;
+
+  return <div className="cs-page">
+    {!embedded && <SiteHeader current={false} />}
+    <div className="cs-stage" style={desktop ? undefined : { ["--cs-sheet" as string]: `${sheetHeight}px` } as React.CSSProperties}>
+      <aside ref={sheet} className={`cs-panel ${sheetOpen ? 'is-open' : ''}`} aria-label="Votre choix de cabines">
+        {!desktop && <button className="cs-sheet-handle" aria-expanded={sheetOpen} onClick={() => setSheetOpen(open => !open)}><span aria-hidden="true" />{sheetOpen ? 'Réduire' : 'Détails, filtres et voyager ensemble'}</button>}
+        <div className="cs-panel-head">
+          <button className="cf-link cf-link--quiet cs-back" onClick={back}><Icon name="back" size={16} color="currentColor" />Mon billet</button>
+          <h1>{readOnly ? 'Les cabines du groupe' : 'Choisissez vos cabines'}</h1>
+          {sailing && <div className="cs-route">{sailing.departure} <Icon name="arrow" size={14} color="currentColor" /> {sailing.arrival} · {sailing.vesselName}</div>}
+        </div>
+        {readOnly && <div className="cs-note cs-note--group"><Icon name="people" size={18} color="currentColor" />{groupMembers.find(member => member.captain)?.holderName ?? 'Le capitaine'} choisit les cabines pour tout le groupe. Vous consultez le plan.</div>}
+        {!readOnly && required === 0 && <p className="cs-note">Ce billet ne comprend pas de cabine à choisir. Vous pouvez explorer le navire.</p>}
+        {counter}
+        {pills}
+        {issue && selected.length === required && <p className="cs-note cs-note--warn" role="status">{issue}</p>}
+        {!!message && <p className="cs-message" role="status">{message}</p>}
+        {validateButton}
+        <div className="cs-panel-more">
+          {focusedCabin && <CabinDetail cabin={focusedCabin} state={cabinState(focusedCabin, { selected: selectedSet, relatives, occupied, compatible })} owner={owners.get(focusedCabin.id)} readOnly={readOnly} onToggle={() => toggleCabin(focusedCabin.id)} onClose={() => setFocused(null)} />}
+          <TogetherBlock contextMode={group ? 'group' : 'single'} readOnly={readOnly} members={context.members ?? []} reservationRef={context.reservationId} required={required}
+            linked={linked} hasRelatives={relatives.size > 0} onLink={ref => linkReservation(ref)} onUnlink={() => { setLinked(null); setCandidates([]); setProposal([]); say('Lien retiré.'); }} onPropose={applyProposal} />
+        </div>
+      </aside>
+
+      <section className={`cs-viewport cs-viewport--${mode}`} aria-label="Navire">
+        <div className="cs-sky" aria-hidden="true" />
+        <div className="cs-layer cs-layer--3d" aria-hidden={mode !== '3d'}>
+          <SceneBoundary onFallback={() => setMode('2d')}><Suspense fallback={<div className="cs-loading" role="status"><div className="cs-spinner" aria-hidden="true" />Préparation du navire…</div>}>
+            <Scene deckId={deckId} cabins={catalog} occupied={occupiedList} selected={shown} compatible={compatibleList} view={view} onView={setView} onSelect={toggleCabin}
+              dark={false} night exploded={exploded} selectedPoi={null} onSelectPoi={() => undefined} relatives={relativesRecord} highlight={highlightList}
+              onSelectDeck={changeDeck} padding={padding} reduceMotion={reduceMotion} />
+          </Suspense></SceneBoundary>
+        </div>
+        <div className="cs-layer cs-layer--2d" aria-hidden={mode !== '2d'}>
+          {deck.cabins ? <DeckPlan2D cabins={onDeck} deck={deckId} selected={selectedSet} occupied={occupied} compatible={compatible} relatives={relatives} highlight={highlightSet} owners={owners}
+            vertical={!desktop} zoom={desktop ? 2.4 * zoom2d : 1.9 * zoom2d} focusId={focused} onCabin={toggleCabin} />
+            : <div className="cs-nocabin"><Icon name="layers" size={36} color="#5A6190" /><p>Pas de cabine sur le pont {deck.id} ({deck.label.toLowerCase()}).</p><button className="cf-btn cf-btn--ghost" onClick={() => changeDeck('5')}>Aller au pont 5</button></div>}
+        </div>
+
+        <div className="cs-topbar">
+          <div className="cs-toggle" role="group" aria-label="Affichage">
+            <span className="cs-toggle-thumb" aria-hidden="true" style={{ transform: mode === '2d' ? 'translateX(100%)' : 'none' }} />
+            <button aria-pressed={mode === '3d'} onClick={() => showMode('3d')}>Vue 3D</button>
+            <button aria-pressed={mode === '2d'} onClick={() => showMode('2d')}>Plan 2D</button>
+          </div>
+          <div className="cs-chips" role="group" aria-label="Filtres">
+            <button className="cs-chip cs-chip--pmr" aria-pressed={pmrOnly} onClick={() => setPmrOnly(value => !value)}><Icon name="access" size={16} color="currentColor" />PMR</button>
+            <button className="cs-chip" aria-pressed={seaView} onClick={() => setSeaView(value => !value)}><Icon name="window" size={16} color="currentColor" />Vue mer</button>
+          </div>
+        </div>
+        {(boatError) && <p className="cs-connection" role="status">Disponibilités à actualiser · <button onClick={() => void refreshBoat()}>Réessayer</button></p>}
+
+        <Legend highlight={highlightSet.size > 0} />
+        <div className="cs-tools" role="group" aria-label="Commandes du plan">
+          {mode === '3d' ? <>
+            <button className="cs-tool" aria-label={exploded ? 'Rapprocher les ponts' : 'Écarter les ponts'} aria-pressed={exploded} onClick={() => setExploded(value => !value)}><Icon name="layers" size={20} color="currentColor" /></button>
+            <button className="cs-tool" aria-label="Recentrer le navire" onClick={() => setView({ ...defaultCamera })}><Icon name="compass" size={20} color="currentColor" /></button>
+            <button className="cs-tool" aria-label="Dézoomer" disabled={view.zoom <= minZoom} onClick={() => setView(previous => ({ ...previous, zoom: Math.max(minZoom, previous.zoom / 1.3) }))}><Icon name="minus" size={20} color="currentColor" /></button>
+            <button className="cs-tool" aria-label="Zoomer" disabled={view.zoom >= maxZoom} onClick={() => setView(previous => ({ ...previous, zoom: Math.min(maxZoom, previous.zoom * 1.3) }))}><Icon name="plus" size={20} color="currentColor" /></button>
+          </> : <>
+            <button className="cs-tool" aria-label="Dézoomer le plan" disabled={zoom2d <= .6} onClick={() => setZoom2d(value => Math.max(.6, value / 1.25))}><Icon name="minus" size={20} color="currentColor" /></button>
+            <button className="cs-tool" aria-label="Zoomer le plan" disabled={zoom2d >= 2} onClick={() => setZoom2d(value => Math.min(2, value * 1.25))}><Icon name="plus" size={20} color="currentColor" /></button>
+          </>}
+        </div>
+      </section>
+
+      <nav className="cs-rail" aria-label="Ponts du navire">
+        <p className="cs-rail-title">Ponts</p>
+        <ol>{[...shipDecks].reverse().map(item => {
+          const count = item.cabins ? catalog.filter(cabin => String(cabin.deck) === item.id && selectedSet.has(cabin.id)).length : 0;
+          const mark = item.cabins && catalog.some(cabin => String(cabin.deck) === item.id && relatives.has(cabin.id));
+          return <li key={item.id}><button className={`${item.id === deckId ? 'is-active' : ''} ${item.cabins ? 'has-cabins' : ''}`} aria-current={item.id === deckId ? 'true' : undefined}
+            aria-label={`Pont ${item.id}, ${item.label}${item.cabins ? `, ${linkedDeckFree(item.id)} cabines libres` : ''}${count ? `, ${count} sélectionnée${count > 1 ? 's' : ''}` : ''}`} onClick={() => changeDeck(item.id)}>
+            <span className="cs-rail-number">{item.id}</span>
+            <span className="cs-rail-label">{item.label}</span>
+            {!!count && <span className="cs-rail-badge" aria-hidden="true">{count}</span>}
+            {mark && <span className="cs-rail-dot" aria-hidden="true" />}
+          </button></li>;
+        })}</ol>
+      </nav>
     </div>
-  </>;
-  return <main className={`night-voyage ${list ? 'night-voyage--list' : ''}`}>
-    <StatusBar style="light" />
-    <div className="night-ocean" aria-hidden="true" />
-    <div className="night-scene">{list ? <div className="night-list" style={desktop ? undefined : {bottom:summaryHeight+92}}><CabinList cabins={onDeck} occupied={occupied} compatible={allowedIds} selected={selected} top={20} bottom={24} onInspect={pick} onToggle={toggleCabin} /></div> : <SceneBoundary onFallback={() => setList(true)}><Suspense fallback={<div className="night-loading" role="status"><ActivityIndicator color="#FFED00" /><p>Préparation du navire…</p></div>}><Scene deckId={deckId} cabins={cabins} occupied={occupiedList} selected={selected} compatible={compatibleIds} view={view} onView={setView} onSelect={pick} dark night exploded={exploded} selectedPoi={focusedPoi} onSelectPoi={locatePoi} padding={padding} reduceMotion={reduceMotion} /></Suspense></SceneBoundary>}</div>
-    <header className="night-header"><button className="night-icon" aria-label="Retour au dossier" onClick={() => onCancel ? onCancel() : router.replace('/integration-demo')}><Icon name="back" color="currentColor" /></button><a className="night-brand" href="/" onClick={event => { event.preventDefault(); if (onCancel) onCancel(); else router.navigate('/'); }}><Icon name="ferry" size={31} color="#FFED00" /><span>Corsica Ferries</span></a><span className="night-header-route">{sailing.departure}<Icon name="arrow" size={19} color="currentColor" />{sailing.arrival}</span><span className="night-header-ship">{sailing.vesselName}</span><button className="night-header-services" aria-label="À bord" onClick={() => setPanel('places')}><Icon name="pin" size={19} color="currentColor" /><span>À bord</span></button></header>
-    <aside ref={summaryRef} className={`night-summary ${current || poi ? 'night-summary--detail' : ''}`} aria-label="Votre sélection de cabines">{summary}</aside>
-    <p className="night-mobile-notice">Plan de démonstration · tarifs fictifs</p>
-    <nav className="night-decks" aria-label="Ponts du navire"><button className="night-mobile-deck" onClick={() => setPanel('decks')}><Icon name="layers" size={20} color="currentColor" /><span>Pont {deck.id}</span><Icon name="down" size={15} color="currentColor" /></button><div className="night-deck-list">{[...shipDecks].reverse().map(item => <button key={item.id} className={item.id===deckId ? 'is-active' : ''} aria-current={item.id===deckId ? 'true' : undefined} aria-label={`Pont ${item.id}, ${item.label}`} onClick={() => changeDeck(shipDecks.findIndex(next => next.id===item.id))}><span className="night-deck-number">{item.id}</span><span>{item.label}</span></button>)}</div></nav>
-    {(error || loading && !state) && <div className="night-connection" role="status">{error ? <><span>Disponibilités à actualiser</span><button onClick={() => void refresh()}>Réessayer</button></> : 'Actualisation des disponibilités…'}</div>}
-    <footer className="night-map-footer"><p className="night-disclaimer">Plan de démonstration<br /><span>Disposition, équipements et tarifs à confirmer</span></p><div className="night-view-controls" role="group" aria-label="Affichage du bateau">{[{label:'Vue 3D',active:!list && !planView,run:() => {setList(false);setView(previous=>({...previous,tilt:defaultCamera.tilt}));}},{label:'Plan',active:!list && planView,run:() => {setList(false);setView(previous=>({...previous,tilt:planTilt}));}},{label:'Liste des cabines',active:list,run:()=>setList(true)}].map(mode=><button key={mode.label} aria-label={mode.label} aria-pressed={mode.active} onClick={mode.run}>{!desktop && mode.label==='Liste des cabines' ? 'Liste' : mode.label}</button>)}</div><div className="night-tools"><button className="night-icon" aria-label="Filtrer les cabines" onClick={() => setPanel('filters')}><Icon name="filter" color="currentColor" /></button>{!list && <><button className="night-icon" aria-label={exploded?'Rapprocher les ponts':'Écarter les ponts'} aria-pressed={exploded} onClick={()=>setExploded(!exploded)}><Icon name="layers" color="currentColor" /></button><button className="night-icon" aria-label="Recentrer le bateau" onClick={()=>setView({...defaultCamera,tilt:view.tilt})}><Icon name="compass" color="currentColor" /></button><button className="night-icon" aria-label="Dézoomer" disabled={view.zoom<=minZoom} onClick={()=>setView(previous=>({...previous,zoom:Math.max(minZoom,previous.zoom/1.3)}))}><Icon name="minus" color="currentColor" /></button><button className="night-icon" aria-label="Zoomer" disabled={view.zoom>=maxZoom} onClick={()=>setView(previous=>({...previous,zoom:Math.min(maxZoom,previous.zoom*1.3)}))}><Icon name="plus" color="currentColor" /></button></>}</div></footer>
-    <Panel title={panel==='places'?'À bord du navire':panel==='decks'?'Les ponts du bateau':panel==='filters'?'Vos préférences':'Voyager ensemble'} visible={!!panel} onClose={()=>setPanel(null)}>
-      {panel==='places' && <ShipPlacesList onChoose={locatePoi} />}
-      {panel==='decks' && [...shipDecks].reverse().map(item=><Pressable key={item.id} accessibilityRole="button" accessibilityState={{selected:item.id===deckId}} onPress={()=>{changeDeck(shipDecks.findIndex(next=>next.id===item.id));setPanel(null);}} style={{minHeight:56,flexDirection:'row',alignItems:'center',gap:16,borderBottomWidth:.5,borderColor:c.line}}><Text style={{color:c.ink,fontSize:21,fontWeight:'700',width:36}}>{item.id}</Text><Body>{item.label}</Body></Pressable>)}
-      {panel==='filters' && <><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',minHeight:56}}><Body>Avec hublot</Body><Switch accessibilityLabel="Uniquement avec hublot" value={windowOnly} onValueChange={setWindowOnly} /></View><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',minHeight:56}}><Body>Cabine adaptée</Body><Switch accessibilityLabel="Uniquement les cabines adaptées" value={adaptedOnly} onValueChange={setAdaptedOnly} /></View><Body muted>{available.length} cabines compatibles disponibles.</Body><Action title="Appliquer les préférences" onPress={()=>{setSelected(ids=>ids.filter(id=>allowedIds.has(id)));setPanel(null);}} /></>}
-      {panel==='group' && <GroupCabinChooser cabins={cabins} occupied={occupiedList} requiredCount={requiredCount} people={people} accessibleRequired={search.accessible} blockedEdges={blockedEdges} onChoose={applyProposal} />}
-    </Panel>
-  </main>;
+  </div>;
 }
+
+function CabinDetail({ cabin, state, owner, readOnly, onToggle, onClose }: { cabin: (typeof planCabins)[number]; state: ReturnType<typeof cabinState>; owner?: string; readOnly: boolean; onToggle: () => void; onClose: () => void }) {
+  const status = { selected: 'Dans votre sélection', group: owner ? `Cabine de ${owner}` : 'Cabine d’un proche', taken: 'Déjà réservée', filtered: 'Hors de vos filtres', pmr: 'Libre · adaptée PMR', free: 'Libre' }[state];
+  return <section className="cs-detail" aria-label={`Cabine ${cabin.id}`}>
+    <div className="cs-detail-head"><span className={`cs-swatch cs-swatch--${state}`} aria-hidden="true" /><h2>Cabine {cabin.id}</h2><button className="cs-tool cs-tool--flat" aria-label="Fermer la fiche" onClick={onClose}><Icon name="close" size={18} color="currentColor" /></button></div>
+    <p>Pont {cabin.deck} · {cabin.capacity} couchages · {cabin.window ? 'avec hublot' : 'intérieure'}{cabin.accessible ? ' · adaptée PMR' : ''}</p>
+    <p className="cs-detail-status">{status}</p>
+    {!readOnly && (state === 'selected' || state === 'free' || state === 'pmr') && <button className="cf-btn cf-btn--ghost cf-btn--small" onClick={onToggle}>{state === 'selected' ? 'Retirer' : 'Ajouter à ma sélection'}</button>}
+  </section>;
+}
+
+function TogetherBlock({ contextMode, readOnly, members, reservationRef, required, linked, hasRelatives, onLink, onUnlink, onPropose }: {
+  contextMode: 'single' | 'group'; readOnly: boolean; members: SelectionMember[]; reservationRef: string; required: number;
+  linked: NeighbourProposal['linked'] | null; hasRelatives: boolean; onLink: (ref: string) => Promise<unknown>; onUnlink: () => void; onPropose: () => void;
+}) {
+  const [ref, setRef] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState('');
+  if (contextMode === 'group') return <section className="cs-together" aria-labelledby="together-title">
+    <h2 id="together-title"><Icon name="people" size={18} color="currentColor" />Voyager ensemble</h2>
+    <ul className="cs-members">{members.map(member => <li key={member.ref}>
+      <span className="cs-avatar" aria-hidden="true">{member.initials}</span>
+      <span className="cs-member"><strong>{member.ref === reservationRef ? 'Vous' : member.holderName}</strong>
+        <span>{member.cabinCount ? plural(member.cabinCount, 'cabine') : 'sans cabine'}{member.fixedCabinIds.length ? ` · déjà choisie${member.fixedCabinIds.length > 1 ? 's' : ''} : ${member.fixedCabinIds.join(', ')}` : ''}{member.accessible ? ' · PMR' : ''}</span></span>
+      <span className={`cs-role ${member.captain ? 'cs-role--captain' : ''}`}>{member.captain ? 'Capitaine' : 'Invité'}</span>
+    </li>)}</ul>
+    {!readOnly && <>
+      <p className="cs-small">Quota du groupe : <strong>{plural(required, 'cabine')}</strong> à choisir. À la validation, la répartition est automatique : le capitaine d’abord, puis les invités par ordre d’arrivée ; une cabine PMR revient au billet PMR.</p>
+      {hasRelatives && <button className="cf-btn cf-btn--ghost cf-btn--small" onClick={onPropose}>Me proposer les cabines voisines</button>}
+    </>}
+  </section>;
+  if (readOnly) return null;
+  return <section className="cs-together" aria-labelledby="together-title">
+    <h2 id="together-title"><Icon name="people" size={18} color="currentColor" />Voyager ensemble</h2>
+    {linked ? <>
+      <div className="cs-linked"><span className="cs-avatar" aria-hidden="true">{initialsOf(linked.holderName)}</span><span className="cs-member"><strong>{linked.holderName}</strong><span>{linked.cabinIds.length ? `Cabines ${linked.cabinIds.join(', ')} (en violet)` : 'Pas encore de cabine choisie'}</span></span>
+        <button className="cs-tool cs-tool--flat" aria-label="Retirer le lien" onClick={onUnlink}><Icon name="close" size={18} color="currentColor" /></button></div>
+      {!!linked.cabinIds.length && required > 0 && <button className="cf-btn cs-propose" onClick={onPropose}><Icon name="people" size={18} color="currentColor" />Me proposer les cabines voisines</button>}
+    </> : <>
+      <p className="cs-small">Un proche a déjà choisi ses cabines sur cette traversée ? Saisissez la référence de son billet pour dormir à côté.</p>
+      <form className="cs-link-form" onSubmit={async event => { event.preventDefault(); if (!ref.trim()) return; setBusy(true); setIssue(''); try { await onLink(ref); setRef(''); } catch (failure) { setIssue(failure instanceof Error ? failure.message : 'Référence introuvable.'); } finally { setBusy(false); } }}>
+        <label htmlFor="linked-ref" className="sr-only">Référence du billet de votre proche</label>
+        <input id="linked-ref" value={ref} onChange={event => setRef(event.target.value.toUpperCase())} placeholder="Ex. DEMO-JULIE-001" autoComplete="off" maxLength={40} />
+        <button className="cf-btn cf-btn--small" type="submit" disabled={busy || !ref.trim()}>{busy ? '…' : 'Lier'}</button>
+      </form>
+      {!!issue && <p className="cs-note cs-note--warn" role="alert">{issue}</p>}
+    </>}
+  </section>;
+}
+
+function Legend({ highlight }: { highlight: boolean }) {
+  const items: [string, string][] = [['free', 'Libre'], ['selected', 'Votre choix'], ['pmr', 'PMR'], ['taken', 'Réservée'], ['group', 'Vos proches'], ...(highlight ? [['pulse', 'Voisine proposée'] as [string, string]] : [])];
+  return <ul className="cs-legend" aria-label="Légende">{items.map(([key, label]) => <li key={key}><span className={`cs-swatch cs-swatch--${key}`} aria-hidden="true" />{label}</li>)}</ul>;
+}
+
+// Retour à l'accueil sans empiler un second écran d'accueil.
+function goHome() { if (router.canGoBack()) router.back(); else router.replace('/'); }

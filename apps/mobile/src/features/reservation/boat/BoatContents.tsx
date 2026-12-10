@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { useFrame,useThree } from './fiber';
+import { useFrame,useThree,type ThreeEvent } from './fiber';
 import * as THREE from 'three';
 import { shipDecks } from '@corsica/shared';
 import { angleDelta,deckHeight,nightDeckHeight,mapCenterX,mapTargetCenterY,mapScale,type MapViewport,type SceneMotion } from './boat-view';
@@ -62,36 +62,56 @@ export function MapCamera({ motion, viewport, height, labelsRef, dark, night=fal
   return null;
 }
 
-type VesselProps = Pick<Props, 'deckId' | 'cabins' | 'occupied' | 'selected' | 'compatible' | 'onSelect' | 'exploded' | 'dark' | 'night' | 'selectedPoi' | 'onSelectPoi'> & {
+type VesselProps = Pick<Props, 'deckId' | 'cabins' | 'occupied' | 'selected' | 'compatible' | 'onSelect' | 'exploded' | 'dark' | 'night' | 'selectedPoi' | 'onSelectPoi' | 'relatives' | 'highlight' | 'onSelectDeck'> & {
   reduceMotion?: boolean;
   labelsRef: RefObject<THREE.Group | null>; motion: RefObject<SceneMotion>;
 };
-export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected, compatible, onSelect, exploded, dark, night=false, reduceMotion, selectedPoi, onSelectPoi, labelsRef, motion }: VesselProps) {
+const noRelatives: Record<string, string> = {};
+const noHighlight: string[] = [];
+type DeckMaterial = { material: THREE.Material; base: number };
+export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected, compatible, onSelect, exploded, dark, night=false, reduceMotion, selectedPoi, onSelectPoi, relatives=noRelatives, highlight=noHighlight, onSelectDeck, labelsRef, motion }: VesselProps) {
   const level = shipDecks.find(deck => deck.id === deckId)!.level;
   const model = useMemo(() => night ? createNightVesselModel() : createVesselModel(deckId, exploded, dark), [night,night ? null : deckId,night ? null : exploded,night ? null : dark]);
   const invalidate = useThree(state => state.invalidate);
-  const nightDecks=useMemo(()=>night ? model.children.filter(child=>child.userData.deckLevel!==undefined) : [],[night,model]);
+  // Ponts du modèle et leurs matériaux, pour les fondus de changement de pont.
+  const nightDecks=useMemo(()=>night ? model.children.filter(child=>child.userData.deckLevel!==undefined).map(group=>{
+    const materials: DeckMaterial[]=[]; const meshes: THREE.Mesh[]=[];
+    group.traverse(object=>{ if(object instanceof THREE.Mesh) { meshes.push(object); for(const material of [object.material].flat()) materials.push({ material, base: material.opacity }); } });
+    group.userData.fade=-1;
+    return { group, level: group.userData.deckLevel as number, materials, meshes };
+  }) : [],[night,model]);
   useLayoutEffect(() => { invalidate(3); },[model,selected,occupied,compatible,selectedPoi,invalidate]);
   useEffect(() => () => disposeVesselModel(model), [model]);
+  // Pont actif opaque ; ponts inférieurs translucides ; ponts supérieurs qui s'envolent et s'estompent.
+  const fadeTarget=(deckLevel:number)=>exploded ? 1 : deckLevel===level ? 1 : deckLevel<level ? (deckLevel===3.5 ? 0 : .32) : 0;
+  const applyFade=(item: typeof nightDecks[number], fade:number)=>{
+    item.group.userData.fade=fade;
+    item.group.visible=fade>.01;
+    for(const { material, base } of item.materials) {
+      material.transparent=fade<.999 || base<1; material.opacity=base*fade; material.depthWrite=fade>.6 && base>=1;
+    }
+    // Un pont effacé n'intercepte plus les clics (calque hors du rayon de sélection).
+    for(const mesh of item.meshes) { if(fade>.2) mesh.layers.enable(0); else mesh.layers.disable(0); }
+  };
   useLayoutEffect(()=>{
-    for (const child of nightDecks) {
-      const childLevel=child.userData.deckLevel as number;
-      child.visible=(childLevel<=level || exploded) && (childLevel!==3.5 || childLevel===level);
-      child.traverse(object=>{if(object instanceof THREE.Mesh) {
-        const material=object.material as THREE.MeshLambertMaterial;
-        material.transparent=childLevel>level; material.opacity=childLevel>level ? .08 : 1; material.depthWrite=childLevel<=level;
-      }});
+    // Premier affichage (fade=-1) ou mouvement réduit : état final appliqué tout de suite.
+    for(const item of nightDecks) if(reduceMotion || (item.group.userData.fade as number)<0) {
+      applyFade(item,fadeTarget(item.level));
+      item.group.position.y=nightDeckHeight(item.level,level,exploded)+(item.level>level && !exploded ? 3.2 : 0);
     }
     invalidate(3);
-  },[nightDecks,level,exploded,invalidate]);
+  },[nightDecks,level,exploded,reduceMotion,invalidate]);
   useFrame((_,delta) => {
     if (!night) return;
     let moving=false;
-    for (const child of nightDecks) {
-      const childLevel=child.userData.deckLevel as number;
-      const target=nightDeckHeight(childLevel,level,exploded)+(childLevel>level ? 2 : 0);
-      const blend=reduceMotion ? 1 : 1-Math.exp(-Math.min(delta,.05)*12);
+    const blend=reduceMotion ? 1 : 1-Math.exp(-Math.min(delta,.05)*9);
+    for (const item of nightDecks) {
+      const child=item.group;
+      const target=nightDeckHeight(item.level,level,exploded)+(item.level>level && !exploded ? 3.2 : 0);
       child.position.y+=(target-child.position.y)*blend;
+      const fade=child.userData.fade as number; const goal=fadeTarget(item.level);
+      if(Math.abs(goal-fade)>.004) { applyFade(item,fade+(goal-fade)*blend); moving=true; }
+      else if(fade!==goal) applyFade(item,goal);
       if(Math.abs(target-child.position.y)>.002) moving=true;
     }
     if(moving) invalidate();
@@ -99,14 +119,32 @@ export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected,
   const occupiedSet = useMemo(() => new Set(occupied), [occupied]);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const compatibleSet = useMemo(() => new Set(compatible), [compatible]);
+  const relativeMap = useMemo(() => new Map(Object.entries(relatives)), [relatives]);
+  const highlightSet = useMemo(() => new Set(highlight), [highlight]);
   const byDeck = useMemo(() => [4,5,6].map(deck => ({ deck, cabins: cabins.filter(cabin => cabin.deck === deck) })), [cabins]);
   const pois = useMemo(() => shipPois.filter(poi => poi.deck === deckId), [deckId]);
   const activeY = night ? nightDeckHeight(level,level,exploded) : deckHeight(level, level, exploded);
   const markedCabins=useMemo(()=>cabins.filter(cabin=>String(cabin.deck)===deckId && selectedSet.has(cabin.id)),[cabins,deckId,selectedSet]);
+  // Clic sur un autre pont visible dans la 3D : on y descend (ou on y remonte en mode éclaté).
+  const pickDeck=(event: ThreeEvent<MouseEvent>)=>{
+    if(!onSelectDeck || motion.current.moving || Date.now()<motion.current.blockTapUntil) return;
+    for(const hit of event.intersections) {
+      let object: THREE.Object3D | null=hit.object; let deckLevel: number | undefined;
+      while(object && deckLevel===undefined) { deckLevel=object.userData.deckLevel as number | undefined; object=object.parent; }
+      if(deckLevel===undefined) continue;
+      const entry=nightDecks.find(item=>item.level===deckLevel);
+      if(!entry || (entry.group.userData.fade as number)<.2) continue;
+      event.stopPropagation();
+      if(deckLevel===level) return;
+      const target=shipDecks.find(deck=>deck.level===deckLevel);
+      if(target) onSelectDeck(target.id);
+      return;
+    }
+  };
   return <group>
-    <primitive object={model} dispose={null} />
+    <primitive object={model} dispose={null} onClick={night ? pickDeck : undefined} />
     {byDeck.map(item => (String(item.deck) === deckId || exploded) && <DeckLayer key={item.deck} height={night ? nightDeckHeight(item.deck,level,exploded) : deckHeight(item.deck,level,exploded)} animate={night && !reduceMotion}>
-      <DeckCabins cabins={item.cabins} y={.1} occupied={occupiedSet} selected={selectedSet} compatible={compatibleSet} onSelect={onSelect} ghost={String(item.deck) !== deckId} night={night} />
+      <DeckCabins cabins={item.cabins} y={.1} occupied={occupiedSet} selected={selectedSet} compatible={compatibleSet} relatives={relativeMap} highlight={highlightSet} onSelect={onSelect} ghost={String(item.deck) !== deckId} reduceMotion={reduceMotion} />
       {String(item.deck) === deckId && <group ref={labelsRef}><CabinLabels cabins={item.cabins} y={.56} /></group>}
     </DeckLayer>)}
     <PoiMarkers pois={pois} y={activeY} selected={selectedPoi} motion={motion} onSelect={onSelectPoi} />
