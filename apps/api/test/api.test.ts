@@ -160,13 +160,13 @@ test('les dossiers inconnus, expirés et les accès d’un autre groupe sont ref
 });
 test('les plans et les itinéraires vers les services sont exposés par API', async () => {
   const passenger = await token();
-  const plan = await app.inject({ url: '/vessels/mega-regina/plan', headers: auth(passenger) });
+  const plan = await app.inject({ url: '/vessels/mega-serena/plan', headers: auth(passenger) });
   assert.equal(plan.statusCode, 200);
   assert.equal(plan.json().illustrative, true);
-  assert.ok(plan.json().places.some((place: { id: string }) => place.id === 'palace'));
+  assert.ok(plan.json().places.some((place: { id: string }) => place.id === 'information'));
   assert.equal(plan.json().cabins[0].phoneKey, null);
-  const route = await app.inject({ method: 'POST', url: '/vessels/mega-regina/routes', headers: auth(passenger), payload: { from: '5-corridor-1', to: 'poi-palace', stepFree: true } });
+  const route = await app.inject({ method: 'POST', url: '/vessels/mega-serena/routes', headers: auth(passenger), payload: { from: '5-corridor-1', to: 'poi-information', stepFree: true } });
   assert.equal(route.statusCode, 200);
-  assert.ok(route.json().route.nodeIds.includes('poi-palace'));
-  assert.equal((await app.inject({ method: 'POST', url: '/vessels/mega-regina/routes', headers: auth(passenger), payload: { from: '5-corridor-1', to: 'poi-sundeck', stepFree: true } })).statusCode, 422);
+  assert.ok(route.json().route.nodeIds.includes('poi-information'));
+  assert.equal((await app.inject({ method: 'POST', url: '/vessels/mega-serena/routes', headers: auth(passenger), payload: { from: '5-corridor-1', to: 'poi-chiosco-bar', stepFree: true } })).statusCode, 422);
 });

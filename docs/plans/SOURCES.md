@@ -59,3 +59,18 @@ La vue 3D représente également les niveaux 2, 3, 3C et 7 à 10 comme contexte.
 `apps/mobile/src/features/reservation/boat/ship-pois.ts` référence les espaces Gusto, réception et boutique au pont 6 ; Palace, Dolce Vita, café, Riviera et Yellow’s au pont 7 ; bar, auditorium et conférences au pont 8 ; solarium au pont 10. Les positions sont approximatives et normalisées pour le modèle schématique. Les zones de liaisons verticales servent de repères visuels ; leur position et leur accessibilité ne constituent pas un relevé de circulation validé.
 
 Les sorties affichées reprennent des pictogrammes visibles sur le document, aux ponts 3, 5, 7 et 8. Elles ne décrivent ni toutes les sorties actuelles ni une consigne d’évacuation. Le prototype ne calcule aucun itinéraire d’urgence.
+
+## Navire présenté : Mega Serena — 10 décembre 2026
+
+L’app présente désormais le Mega Serena. Sa coque (175,4 m x 30,8 m) et ses ponts 7, 8 et 11 sont construits d’après les plans SVG du Mega Serena (`MSE-Background.svg`, `MSE-DECK-7.svg`, `MSE-DECK-8_2.svg`, `MSE-DECK-11_2.svg`), qui ne sont pas conservés dans ce dossier.
+
+Les numéros et positions des cabines des ponts 4, 5 et 6 restent le relevé de démonstration décrit ci-dessus, issu du plan public Mega Regina et affiché sur le Mega Serena. Ils ne constituent pas un relevé des cabines du Mega Serena et doivent être remplacés par ses plans ou des données de la compagnie avant tout usage réel.
+
+## Aménagements relevés sur le plan général — 10 décembre 2026
+
+Les cloisons, cages d’escaliers, ascenseurs, sorties et garages de la vue 3D sont relevés sur le plan général scanné du Mega Serena (`Mega_serena_boat_plan (1).pdf`, 2 pages sans couche texte, non conservé dans ce dossier) : profil longitudinal, ponts 11 et 12 et tableau des capacités en page 1, ponts 10 à 6 en page 2. Les positions sont mesurées sur l’image du scan (échelle des couples et lignes de pont), sans relevé dimensionnel certifié.
+
+- `ship-stairs.ts` : 18 gaines (escaliers et ascenseurs, même emprise à chaque pont desservi) et les escaliers extérieurs. Les cabines des SVG des ponts 7 et 8 sont environ 20 % plus longues que celles du scan et décalées par endroits : quatre cages ont été déplacées de 0,3 à 1 unité pour ne pas les chevaucher. Aux ponts de démonstration 4 à 6, les gaines bloquées par les cabines du relevé Mega Regina sont interrompues. Les gaines du caisson central sous le pont 6 sont supposées, le profil étant une vue extérieure.
+- `ship-rooms.ts` : 129 locaux et 16 cloisons des ponts 7 à 10. Aux ponts 7 et 8 les halls et locaux sont ajustés aux vides laissés par les cabines SVG. Quelques noms sont illisibles (bar arrière du pont 10, salle avant bâbord du pont 9) ; le Chiosco Bar du pont 11 reste un simple repère.
+- `ship-garage.ts` : pont 3 réel → garage '2', pont 5 → '3', plateformes relevables du pont 6 → '3C' (plancher limité aux deux plateformes). Le pont 4 réel (pont voitures relevable, 420 m) n’a pas de niveau dans l’app. Capacités lues : 2 204 m de files remorques ou 3 500 m de files voitures.
+- Non lisibles sur le scan : postes de rassemblement et points d’embarquement des canots ; ils ne sont pas représentés.

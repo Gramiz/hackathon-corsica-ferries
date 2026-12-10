@@ -43,7 +43,7 @@ export default function SearchScreen() {
       {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 15 }}>{error}</Text>}
       <Action title="Voir les traversées" onPress={go} />
       <Pressable onPress={() => router.navigate(Platform.OS==='web' ? '/integration-demo' : '/trip')} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}><Text style={{ color: c.primary, fontWeight: '600', fontSize: 16 }}>J’ai déjà une réservation</Text></Pressable>
-      <Text style={{ color: c.secondary, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>Traversées, tarifs et équipements fictifs.{ '\n' }La démo propose un aller simple sur le Mega Regina.</Text>
+      <Text style={{ color: c.secondary, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>Traversées, tarifs et équipements fictifs.{ '\n' }La démo propose un aller simple sur le Mega Serena.</Text>
     </ScrollView>
     <Panel title={editor ? titles[editor] : ''} visible={!!editor} onClose={() => setEditor(null)} footer={<Action title="Terminé" onPress={() => { if (editor === 'date') updateSearch({ date: localDate(date) }); setEditor(null); }} />}>
       {(editor === 'departure' || editor === 'arrival') && <><TextInput accessibilityLabel="Rechercher un port" placeholder="Rechercher un port" placeholderTextColor={c.secondary} value={query} onChangeText={setQuery} autoCorrect={false} style={{ color: c.ink, backgroundColor: c.surface, minHeight: 54, borderRadius: 12, padding: 16, fontSize: 17 }} />{candidates.map(port => <Pressable key={port} accessibilityRole="button" onPress={() => {

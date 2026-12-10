@@ -21,7 +21,7 @@ Carte interactive, réservation groupée, billet de démonstration, guidage adap
 Identité cohérente avec Corsica Ferries. Navigation web responsive, bateau plein écran et fiche latérale sur ordinateur. Les applications natives conservent leurs contrôles de plateforme, dont les onglets Apple sur iOS.
 
 ## Evidence on Hand
-PDF publics du Mega Regina et du Pascal Lota dans docs/plans ; capture du site et observations de couleurs dans docs/references et docs/STACK-ET-PLAN-DEV.md. L’accessibilité des passages et la localisation précise ne sont pas validées à bord.
+Navire présenté : Mega Serena (coque et ponts 7, 8, 11 d’après ses plans). PDF publics du Mega Regina, source du relevé de démonstration des cabines des ponts 4 à 6, et du Pascal Lota dans docs/plans ; capture du site et observations de couleurs dans docs/references et docs/STACK-ET-PLAN-DEV.md. L’accessibilité des passages et la localisation précise ne sont pas validées à bord.
 
 ## Accessibility & Inclusion
 Alternatives à la carte, instructions textuelles, lecteurs d’écran, informations indépendantes de la couleur et de l’audio, parcours sans escalier et demande d’assistance si aucune route compatible n’existe.

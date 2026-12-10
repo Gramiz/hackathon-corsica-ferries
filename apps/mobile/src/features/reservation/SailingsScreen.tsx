@@ -21,6 +21,6 @@ export default function SailingsScreen() {
       <View style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 18, gap: 5 }}><Text style={{ color: c.ink, fontSize: 29, fontWeight: '700' }}>{formatPrice(crossingPrice(sailing, search))}</Text><Text style={{ color: c.secondary, fontSize: 13 }}>Pour votre billet · taxes incluses{search.wantsCabin ? ' · hors cabine' : ''}</Text></View>
       <Action title={search.wantsCabin ? 'Choisir ce départ et ma cabine' : 'Choisir ce départ'} onPress={() => { chooseSailing(sailing); router.push(search.wantsCabin ? '/cabins' : '/checkout'); }} />
     </View>)}
-    <Body muted>Le Mega Regina est le navire de démonstration. Les horaires, affectations et tarifs ne sont pas ceux d’une offre commerciale.</Body>
+    <Body muted>Le Mega Serena est le navire de démonstration. Les horaires, affectations et tarifs ne sont pas ceux d’une offre commerciale.</Body>
   </Page>;
 }
