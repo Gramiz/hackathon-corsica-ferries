@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorView,initialBoatView,mapScale,normalizeBoatView,pointOnDeck,planTilt } from '../../apps/mobile/src/features/reservation/boat/boat-view';
+import { applyBoatGesture,anchorView,initialBoatView,mapScale,normalizeBoatView,pointOnDeck,planTilt } from '../../apps/mobile/src/features/reservation/boat/boat-view';
 
 const viewport={ width: 390,height: 844,top: 220,bottom: 160,fitBottom: 160 };
 test('le point sous le pincement reste ancré après zoom et rotation', () => {
@@ -46,4 +46,17 @@ test('les deux colonnes du design nocturne laissent le zoom ancré dans la scèn
   anchorView(view,anchor,816,470,viewport);
   const after=pointOnDeck(view,816,470,viewport);
   assert.ok(Math.abs(after.x-anchor.x)<1e-8 && Math.abs(after.z-anchor.z)<1e-8);
+});
+
+test('un doigt déplace sans zoomer ; deux doigts pincent sans tourner', () => {
+  const start = { ...initialBoatView, zoom: 2 };
+  const anchor = pointOnDeck(start, 195, 420, viewport);
+  const pan = applyBoatGesture(start, anchor, 0, { x: 225, y: 430, distance: 0 }, viewport);
+  assert.equal(pan.zoom, start.zoom); assert.equal(pan.yaw, start.yaw); assert.equal(pan.tilt, start.tilt);
+  const after = pointOnDeck(pan, 225, 430, viewport);
+  assert.ok(Math.abs(after.x - anchor.x) < 1e-8 && Math.abs(after.z - anchor.z) < 1e-8);
+  const outward = applyBoatGesture(start, anchor, 100, { x: 195, y: 420, distance: 160 }, viewport);
+  const inward = applyBoatGesture(start, anchor, 100, { x: 195, y: 420, distance: 60 }, viewport);
+  assert.ok(outward.zoom > start.zoom); assert.ok(inward.zoom < start.zoom);
+  assert.equal(outward.yaw, start.yaw); assert.equal(inward.tilt, start.tilt);
 });

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { CabinSelectionContext, ReservationView, TravelGroupView, VehicleParking } from '@corsica/shared';
+import type { CabinSelectionContext, ServiceQuantities, ReservationView, TravelGroupView, VehicleParking } from '@corsica/shared';
 import { api, ApiError } from './api';
 
 // Voyageur déjà connecté au site de réservation : son dossier courant est mémorisé
@@ -25,6 +25,7 @@ type TripValue = {
   markRecorded: () => void;
   dismissRecorded: () => void;
   loadSelection: () => Promise<CabinSelectionContext>;
+  saveServices: (quantities: ServiceQuantities, importLocal?: boolean) => Promise<ReservationView>;
   createGroup: () => Promise<TravelGroupView>;
   joinGroup: (code: string) => Promise<TravelGroupView>;
   leaveGroup: () => Promise<void>;
@@ -134,8 +135,16 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     const result = await api<T>(path, 'passenger', 'CORSICA', { method: 'POST', body: JSON.stringify(body) });
     await refresh(); return result;
   }, [refresh]);
+  const saveServices = useCallback(async (quantities: ServiceQuantities, importLocal = false) => {
+    const requestRef = ref;
+    const next = await api<ReservationView>(`/reservations/${encodeURIComponent(requestRef)}/services`, 'passenger', 'CORSICA', { method: 'PUT', body: JSON.stringify({ quantities, importLocal }) });
+    // Avoid leaking the previous ticket's services when the dossier changes mid-request.
+    setView(current => current?.reservation.ref === requestRef ? next : current);
+    if (Platform.OS !== 'web') await AsyncStorage.setItem(`corsica:billet:${requestRef}`, JSON.stringify(next)).catch(() => undefined);
+    return next;
+  }, [ref]);
   const value: TripValue = {
-    ref, setRef, view, loading, error, cached, refresh, recorded,
+    ref, setRef, view, loading, error, cached, refresh, recorded, saveServices,
     markRecorded: () => setRecorded(true), dismissRecorded: () => setRecorded(false),
     loadSelection: () => api<CabinSelectionContext>(`/selection/contexts/${encodeURIComponent(ref)}`, 'passenger', 'CORSICA'),
     createGroup: () => send<TravelGroupView>('/groups', { ref }),

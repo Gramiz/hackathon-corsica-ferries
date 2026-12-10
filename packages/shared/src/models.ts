@@ -24,7 +24,7 @@ export interface BoatState {
   incidents: Incident[];
 }
 export interface DemoSession { token: string; role: Role; groupId: string; }
-export interface ChangeEvent { type: 'state.changed'; reason: 'selection' | 'group' | 'incident' | 'parking'; }
+export interface ChangeEvent { type: 'state.changed'; reason: 'selection' | 'group' | 'incident' | 'parking' | 'services'; }
 export interface RouteNode { id: string; deck: number; x: number; y: number; label: string; }
 export interface RouteEdge { id: string; from: string; to: string; cost: number; stairs?: boolean; label?: string; }
 export interface Route { nodeIds: string[]; edgeIds: string[]; cost: number; instructions: string[]; }

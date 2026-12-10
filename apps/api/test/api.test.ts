@@ -229,3 +229,33 @@ test('place de parking : enregistrée par scan, remplacée, unique par traversé
   assert.equal(cleared.json().parking, null);
   assert.equal((await put('DEMO-AMIS-002', '3-B-13')).statusCode, 200);
 });
+
+test('les services du web sont enregistrés au billet et relus par un autre client', async () => {
+  const ref = 'DEMO-FAMILLE-001';
+  assert.equal((await get(`/reservations/${ref}`)).json().services, null);
+  const saved = await app.inject({ method: 'PUT', url: `/reservations/${ref}/services`, headers: auth(), payload: { quantities: { breakfast: 3, 'wifi-digital-plus': 1 } } });
+  assert.equal(saved.statusCode, 200, saved.body);
+  const mobile = await token('BBBB');
+  assert.deepEqual((await get(`/reservations/${ref}`, mobile)).json().services, { breakfast: 3, 'wifi-digital-plus': 1 });
+  assert.equal((await get('/reservations/DEMO-DUO-001', mobile)).json().services, null);
+  const legacy = await app.inject({ method: 'PUT', url: `/reservations/${ref}/services`, headers: auth(mobile), payload: { quantities: { breakfast: 1 }, importLocal: true } });
+  assert.deepEqual(legacy.json().services, { breakfast: 3, 'wifi-digital-plus': 1 }, 'un ancien navigateur ne remplace pas les services déjà synchronisés');
+  const removed = await app.inject({ method: 'PUT', url: `/reservations/${ref}/services`, headers: auth(), payload: { quantities: {} } });
+  assert.equal(removed.statusCode, 200);
+  const stale = await app.inject({ method: 'PUT', url: `/reservations/${ref}/services`, headers: auth(), payload: { quantities: { breakfast: 1 }, importLocal: true } });
+  assert.deepEqual(stale.json().services, {}, 'retirer les services ne permet pas de réimporter les anciens choix');
+});
+
+test('la reprise des services locaux conserve les quantités et refuse les choix invalides', async () => {
+  const url = '/reservations/DEMO-FAMILLE-001/services';
+  assert.equal((await app.inject({ method: 'PUT', url, payload: { quantities: { breakfast: 1 } } })).statusCode, 401);
+  for (const quantities of [{ breakfast: -1 }, { breakfast: 1.5 }, { breakfast: 7 }, { unknown: 1 }, { 'navy-bag': 1 }]) {
+    const result = await app.inject({ method: 'PUT', url, headers: auth(), payload: { quantities } });
+    assert.equal(result.statusCode, 400, JSON.stringify(quantities));
+  }
+  const imported = await app.inject({ method: 'PUT', url, headers: auth(), payload: { quantities: { breakfast: 2, 'food-pass': 0 }, importLocal: true } });
+  assert.equal(imported.statusCode, 200, imported.body);
+  assert.deepEqual(imported.json().services, { breakfast: 2 });
+  const incompatible = await app.inject({ method: 'PUT', url: '/reservations/DEMO-PIETON-001/services', headers: auth(), payload: { quantities: { 'navy-bag': 1 } } });
+  assert.equal(incompatible.statusCode, 200, incompatible.body);
+});

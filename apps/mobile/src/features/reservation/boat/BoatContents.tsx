@@ -66,12 +66,13 @@ export function MapCamera({ motion, viewport, height, labelsRef, dark, night=fal
 
 type VesselProps = Pick<Props, 'deckId' | 'cabins' | 'occupied' | 'selected' | 'compatible' | 'onSelect' | 'exploded' | 'dark' | 'night' | 'selectedPoi' | 'onSelectPoi' | 'relatives' | 'highlight' | 'onSelectDeck' | 'guide'> & {
   reduceMotion?: boolean;
+  guideReduceMotion?: boolean;
   labelsRef: RefObject<THREE.Group | null>; motion: RefObject<SceneMotion>;
 };
 const noRelatives: Record<string, string> = {};
 const noHighlight: string[] = [];
 type DeckMaterial = { material: THREE.Material; base: number };
-export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected, compatible, onSelect, exploded, dark, night=false, reduceMotion, selectedPoi, onSelectPoi, relatives=noRelatives, highlight=noHighlight, onSelectDeck, guide, labelsRef, motion }: VesselProps) {
+export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected, compatible, onSelect, exploded, dark, night=false, reduceMotion, guideReduceMotion=reduceMotion, selectedPoi, onSelectPoi, relatives=noRelatives, highlight=noHighlight, onSelectDeck, guide, labelsRef, motion }: VesselProps) {
   const level = shipDecks.find(deck => deck.id === deckId)!.level;
   const model = useMemo(() => night ? createNightVesselModel() : createVesselModel(deckId, exploded, dark), [night,night ? null : deckId,night ? null : exploded,night ? null : dark]);
   const invalidate = useThree(state => state.invalidate);
@@ -151,7 +152,7 @@ export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected,
       <DeckCabins cabins={item.cabins} y={.1} occupied={occupiedSet} selected={selectedSet} compatible={compatibleSet} relatives={relativeMap} highlight={highlightSet} onSelect={onSelect} ghost={String(item.deck) !== deckId} reduceMotion={reduceMotion} />
       {String(item.deck) === deckId && <group ref={labelsRef}><CabinLabels cabins={item.cabins} y={.56} /></group>}
     </DeckLayer>)}
-    {guide && <DeckLayer height={activeY} animate={night && !reduceMotion}><GuideOverlay data={guide} reduceMotion={!!reduceMotion} /></DeckLayer>}
+    {guide && <DeckLayer height={activeY} animate={night && !reduceMotion}><GuideOverlay data={guide} reduceMotion={!!guideReduceMotion} /></DeckLayer>}
     <PoiMarkers pois={pois} y={activeY} selected={selectedPoi} motion={motion} onSelect={onSelectPoi} />
     {night && <SelectedCabinMarker cabins={markedCabins} y={activeY+.7} motion={motion} onSelect={onSelect} />}
   </group>;

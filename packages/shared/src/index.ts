@@ -20,3 +20,4 @@ export * from './svg-decks.generated';
 export * from './wayfinding';
 export * from './pedestrian-tracker';
 export * from './ship-walk';
+export * from './onboard-services';

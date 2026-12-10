@@ -2,45 +2,55 @@ import React, { useRef, useState } from 'react';
 import { AccessibilityInfo, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { anchorEndpoint, anchors, cabins, parseScan, resolveTarget, shipDecks, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
+import { onboardServices, anchorEndpoint, anchors, cabins, parseScan, resolveTarget, shipDecks, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
 import { useNativeMap } from '../../lib/native-map-context';
 import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
 import { Action, Body, Section } from '../../components/ui';
 import { Icon } from '../../components/Icon';
-import { RouteDetails } from './NavigationPanel';
+import { NavigationContent, RouteDetails } from './NavigationPanel';
 
 export default function MapOptionsScreen() {
-  const { mode = 'destination', id } = useLocalSearchParams<{ mode?: string; id?: string }>();
+  const { mode = 'destination', id, returnTo } = useLocalSearchParams<{ mode?: string; id?: string; returnTo?: string }>();
   const map = useNativeMap(); const trip = useTrip(); const c = useColors();
   const [query, setQuery] = useState(''); const [code, setCode] = useState(''); const [issue, setIssue] = useState('');
   const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);
   const close = () => router.back();
+  const completePosition = () => {
+    if (returnTo === 'navigation') { map.setNavigation('hidden'); setQuery(''); router.setParams({ mode: 'navigation', returnTo: '' }); }
+    else { map.setNavigation('expanded'); returnToMap(); }
+  };
   const returnToMap = () => { router.dismissTo('/'); };
   const scanned = (raw: string) => {
     if (done.current) return;
     if (!map.scan(parseScan(raw))) { setIssue('Ce code ne correspond pas à un repère connu du navire.'); return; }
     done.current = true;
-    map.setNavigation('expanded');
-    AccessibilityInfo.announceForAccessibility('Votre position a été mise à jour.'); returnToMap();
+    AccessibilityInfo.announceForAccessibility('Votre position a été mise à jour.'); completePosition();
   };
   const choose = (target: GuideTarget) => {
     if (mode === 'origin') { const point = resolveTarget(target); if (point) map.chooseFrom(point); }
     else map.chooseTarget(target);
-    map.setNavigation('expanded'); returnToMap();
+    completePosition();
   };
-  const origin = (point: GuideEndpoint) => { map.chooseFrom(point); map.setNavigation('expanded'); returnToMap(); };
-  const label = mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'decks' ? 'Choisir un pont' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
+  const origin = (point: GuideEndpoint) => { map.chooseFrom(point); completePosition(); };
+  const label = mode === 'navigation' ? 'Navigation' : mode === 'service' ? 'Mon service à bord' : mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'decks' ? 'Choisir un pont' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
+  const service = onboardServices.find(item => item.id === id);
   const poi = shipPois.find(place => place.id === id);
   const match = (text: string) => text.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr'));
   const places = shipPois.filter(place => !['access', 'exit'].includes(place.category) && match(place.label));
   const myCabins = trip.view?.cabins ?? [];
   const row = (key: string, title: string, detail: string, onPress: () => void, selected = false) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [s.row, { borderColor: c.line, opacity: pressed ? .6 : 1 }]}><View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.ink, fontSize: 17, fontWeight: '500' }}>{title}</Text><Text style={{ color: c.secondary, fontSize: 15 }}>{detail}</Text></View><Icon name={selected ? 'check' : 'chevron'} color={c.primary} size={18} /></Pressable>;
   return <>
-    <Stack.Screen options={{ title: label, headerRight: () => <Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}><Text style={{ color: c.primary, fontSize: 17, fontWeight: '600' }}>Fermer</Text></Pressable> }} />
+    <Stack.Screen options={{ title: label, headerLeft: returnTo === 'navigation' && mode !== 'navigation' ? () => <Pressable accessibilityRole="button" accessibilityLabel="Retour à la navigation" onPress={() => { setQuery(''); router.setParams({ mode: 'navigation', returnTo: '' }); }} style={{ minWidth: 48, minHeight: 44, justifyContent: 'center' }}><Icon name="back" color={c.primary} /></Pressable> : undefined, headerRight: () => <Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}><Text style={{ color: c.primary, fontSize: 17, fontWeight: '600' }}>Fermer</Text></Pressable> }} />
     <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: c.background }} contentContainerStyle={{ padding: 20, paddingBottom: 60, gap: 16 }}>
-      {mode === 'scan' ? <>
+      {mode === 'navigation' ? <NavigationContent onChoose={next => { done.current = false; setIssue(''); setCode(''); setQuery(''); router.setParams({ mode: next, returnTo: 'navigation' }); }} onShowMap={close} /> : mode === 'service' && service ? <>
+        <Text accessibilityRole="header" style={{ color: c.ink, fontSize: 26, fontWeight: '700' }}>{service.name}</Text>
+        <Body>Quantité enregistrée : {trip.view?.services?.[service.id] ?? 0}</Body>
+        <Body>{service.description}</Body>
+        {service.category === 'wifi' && <Action title="Rejoindre le bureau d’information" onPress={() => { map.chooseTarget({ kind: 'poi', id: 'information' }); returnToMap(); }} />}
+        <Body muted>Prestation de démonstration. Les conditions d’utilisation sont à confirmer auprès de l’équipage.</Body>
+      </> : mode === 'scan' ? <>
         <Body>Visez le QR code d’un palier. Le scan vous situe sur le plan et recalcule votre trajet.</Body>
         {permission?.granted ? <CameraView style={{ height: 280, borderRadius: 16, overflow: 'hidden' }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={event => scanned(event.data)} onMountError={() => setIssue('La caméra est indisponible. Saisissez le code du repère ci-dessous.')} />
           : <><Body muted>La caméra est utilisée uniquement pour lire le repère. Vous pouvez aussi saisir son code.</Body><Action title={permission?.canAskAgain === false ? 'Ouvrir les réglages de la caméra' : 'Autoriser la caméra'} onPress={() => { if (permission?.canAskAgain === false) void Linking.openSettings(); else void requestPermission(); }} /></>}

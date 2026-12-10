@@ -1,3 +1,4 @@
+import type { ServiceQuantities } from './onboard-services';
 import type { Deck } from './models';
 import type { JourneySearch, Sailing, VehicleType } from './journey';
 import type { CabinType } from './cabin-types';
@@ -57,6 +58,8 @@ export interface TravelGroupView {
   members: GroupMember[];
 }
 export interface ReservationView {
+  /** null/absent : anciens choix locaux pas encore synchronisés ; {} : aucun service. */
+  services?: ServiceQuantities | null;
   reservation: Reservation;
   sailing: Sailing;
   cabins: RecordedCabin[];

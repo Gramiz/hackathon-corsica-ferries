@@ -5,7 +5,7 @@ import { isLiveryReady } from './livery-textures';
 import { MapCamera,Vessel } from './BoatContents';
 import * as THREE from 'three';
 import { shipDecks } from '@corsica/shared';
-import { anchorView, angleDelta, clamp, deckHeight, nightDeckHeight, maxZoom, minZoom, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
+import { applyBoatGesture, deckHeight, nightDeckHeight, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
 type Props = import('./scene-types').BoatSceneProps;
 function touchSample(event: GestureResponderEvent) {
   // Identifier order remains stable when a second finger lands or leaves.
@@ -16,7 +16,6 @@ function touchSample(event: GestureResponderEvent) {
     x: a ? b ? (a.pageX + b.pageX) / 2 : a.pageX : 0,
     y: a ? b ? (a.pageY + b.pageY) / 2 : a.pageY : 0,
     distance: a && b ? Math.hypot(b.pageX - a.pageX,b.pageY - a.pageY) : 0,
-    angle: a && b ? Math.atan2(b.pageY - a.pageY,b.pageX - a.pageX) : 0,
   };
 }
 export const BoatScene = memo(function BoatScene(props: Props) {
@@ -27,14 +26,14 @@ export const BoatScene = memo(function BoatScene(props: Props) {
   viewport.current.top = props.padding.top; viewport.current.bottom = props.padding.bottom;
   viewport.current.fitBottom = props.padding.fitBottom;
   const motion = useRef<SceneMotion>({ view: normalizeBoatView(props.view), display: normalizeBoatView(props.view), moving: false, blockTapUntil: 0 });
-  const gesture = useRef({ signature: '', distance: 0, angle: 0, view: props.view, anchor: { x: 0, z: 0 } });
+  const gesture = useRef({ signature: '', distance: 0, view: props.view, anchor: { x: 0, z: 0 } });
   useLayoutEffect(() => {
     motion.current.view = normalizeBoatView(props.view); motion.current.requestFrame?.();
   }, [props.view, props.deckId, props.exploded, props.padding.top, props.padding.bottom,props.padding.fitBottom]);
   const selectCabin = useMemo(() => (id: string) => {
     if (!motion.current.moving && Date.now() >= motion.current.blockTapUntil) live.current.onSelect(id);
   }, []);
-  const selectPoi = useMemo(() => (id: string) => live.current.onSelectPoi(id), []);
+  const selectPoi = useMemo(() => (id: string) => { if (!motion.current.moving && Date.now() >= motion.current.blockTapUntil) live.current.onSelectPoi(id); }, []);
   const responder = useMemo(() => {
     function rebase(event: GestureResponderEvent) {
       const sample = touchSample(event);
@@ -53,18 +52,13 @@ export const BoatScene = memo(function BoatScene(props: Props) {
         Object.assign(motion.current.view, motion.current.display);
         motion.current.moving = true; rebase(event); motion.current.requestFrame?.();
       },
+      onPanResponderStart: rebase,
       onPanResponderMove: event => {
         const sample = touchSample(event); const start = gesture.current;
         if (sample.signature !== start.signature) { rebase(event); return; }
-        const next = motion.current.view;
-        Object.assign(next, start.view);
-        if (sample.distance && start.distance > 10) {
-          next.zoom = clamp(start.view.zoom * sample.distance / start.distance,minZoom,maxZoom);
-          const angle = angleDelta(sample.angle - start.angle);
-          // A small dead zone avoids twisting the ship during a normal pinch.
-          next.yaw = start.view.yaw + Math.sign(angle) * Math.max(0,Math.abs(angle) - .08);
-        }
-        anchorView(next,start.anchor,sample.x - origin.current.x,sample.y - origin.current.y,viewport.current);
+        Object.assign(motion.current.view, applyBoatGesture(start.view, start.anchor, start.distance, {
+          x: sample.x - origin.current.x, y: sample.y - origin.current.y, distance: sample.distance,
+        }, viewport.current));
         motion.current.requestFrame?.();
       },
       onPanResponderEnd: event => { if (event.nativeEvent.touches.length) rebase(event); },
@@ -79,7 +73,7 @@ export const BoatScene = memo(function BoatScene(props: Props) {
       <ambientLight intensity={.7} /><directionalLight position={[-10,25,12]} intensity={.9} />
       {/* Snap deck geometry on phones: no half-hidden interiors while a native sheet transitions.
           Camera movement still follows the system Reduce Motion preference above. */}
-      <Vessel deckId={props.deckId} cabins={props.cabins} occupied={props.occupied} selected={props.selected} compatible={props.compatible} onSelect={selectCabin} exploded={props.exploded} dark={props.dark} night={props.night} reduceMotion relatives={props.relatives} highlight={props.highlight} guide={props.guide} onSelectDeck={props.onSelectDeck} selectedPoi={props.selectedPoi} onSelectPoi={selectPoi} labelsRef={labelsRef} motion={motion} />
+      <Vessel deckId={props.deckId} cabins={props.cabins} occupied={props.occupied} selected={props.selected} compatible={props.compatible} onSelect={selectCabin} exploded={props.exploded} dark={props.dark} night={props.night} reduceMotion guideReduceMotion={props.reduceMotion || props.animateGuide === false} relatives={props.relatives} highlight={props.highlight} guide={props.guide} onSelectDeck={props.onSelectDeck} selectedPoi={props.selectedPoi} onSelectPoi={selectPoi} labelsRef={labelsRef} motion={motion} />
       <SceneReady onReady={props.onReady} />
     </Canvas>
   </View>;

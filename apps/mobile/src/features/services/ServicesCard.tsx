@@ -1,23 +1,43 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ReservationView } from '@corsica/shared';
+import { useTrip } from '../../lib/trip-context';
 import { Icon } from '../../components/Icon';
-import { euros, onboardServices, serviceCategories, servicesKey, serviceUnavailable, type OnboardService } from './catalog';
+import { cleanServiceQuantities, euros, onboardServices, serviceCategories, servicesKey, serviceUnavailable, type OnboardService } from './catalog';
 import './services.css';
 
 type Quantities = Record<string, number>;
 function readSaved(ref: string): Quantities {
-  try { return JSON.parse(localStorage.getItem(servicesKey(ref)) ?? '{}') as Quantities; } catch { return {}; }
+  try { return cleanServiceQuantities(JSON.parse(localStorage.getItem(servicesKey(ref)) ?? '{}') as Quantities); } catch { return {}; }
 }
 const same = (a: Quantities, b: Quantities) => onboardServices.every(service => (a[service.id] ?? 0) === (b[service.id] ?? 0));
 
 /** Carte « Services à bord » de l'accueil (web) : repas et wifi ajoutés au voyage (démonstration, sans paiement). */
 export function ServicesCard({ view }: { view: ReservationView }) {
   const ref = view.reservation.ref;
+  const { saveServices } = useTrip();
+  const [busy, setBusy] = useState(false); const [issue, setIssue] = useState('');
+  const serverKey = JSON.stringify(view.services ?? null);
   const [saved, setSaved] = useState<Quantities>({});
   const [quantities, setQuantities] = useState<Quantities>({});
   const [open, setOpen] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
-  useEffect(() => { const stored = readSaved(ref); setSaved(stored); setQuantities(stored); setConfirmed(false); setOpen(null); }, [ref]);
+  useEffect(() => { setConfirmed(false); setOpen(null); }, [ref]);
+  useEffect(() => {
+    let active = true;
+    const stored = view.services ?? readSaved(ref);
+    setSaved(stored); setQuantities(stored); setIssue(''); setBusy(false);
+    if (view.services == null && Object.keys(stored).length) {
+      setBusy(true);
+      void saveServices(stored, true).then(next => {
+        if (!active) return;
+        const synced = next.services ?? {};
+        localStorage.setItem(servicesKey(ref), JSON.stringify(synced));
+        setSaved(synced); setQuantities(synced);
+      }).catch(error => { if (active) setIssue(error instanceof Error ? error.message : 'Synchronisation impossible. Réessayez.'); })
+        .finally(() => { if (active) setBusy(false); });
+    }
+    return () => { active = false; };
+  }, [ref, serverKey, saveServices]);
 
   const max = Math.max(1, view.reservation.passengers.length);
   const chosen = useMemo(() => onboardServices.filter(service => (quantities[service.id] ?? 0) > 0), [quantities]);
@@ -30,10 +50,16 @@ export function ServicesCard({ view }: { view: ReservationView }) {
     setConfirmed(false);
     setQuantities(previous => ({ ...previous, [service.id]: Math.min(max, Math.max(0, (previous[service.id] ?? 0) + delta)) }));
   }
-  function save() {
-    const clean = Object.fromEntries(Object.entries(quantities).filter(([, count]) => count > 0));
-    localStorage.setItem(servicesKey(ref), JSON.stringify(clean));
-    setSaved(clean); setQuantities(clean); setConfirmed(true);
+  async function save() {
+    setBusy(true); setIssue('');
+    try {
+      const clean = cleanServiceQuantities(quantities);
+      const next = await saveServices(clean);
+      const synced = next.services ?? clean;
+      try { localStorage.setItem(servicesKey(ref), JSON.stringify(synced)); } catch { /* Server remains the source of truth. */ }
+      setSaved(synced); setQuantities(synced); setConfirmed(true);
+    } catch (error) { setIssue(error instanceof Error ? error.message : 'Enregistrement impossible. Réessayez.'); }
+    finally { setBusy(false); }
   }
 
   return <section className="home-card sv-card" aria-labelledby="services-title">
@@ -60,9 +86,9 @@ export function ServicesCard({ view }: { view: ReservationView }) {
               {open === service.id && <p className="sv-info">{service.description}</p>}
             </div>
             <div className="sv-stepper" role="group" aria-label={`Quantité : ${service.name}`}>
-              <button aria-label="Retirer un" disabled={!!blocked || count === 0} onClick={() => change(service, -1)}><Icon name="minus" size={14} color="currentColor" /></button>
+              <button aria-label="Retirer un" disabled={busy || count === 0} onClick={() => change(service, -1)}><Icon name="minus" size={14} color="currentColor" /></button>
               <output aria-live="polite">{count}</output>
-              <button aria-label="Ajouter un" disabled={!!blocked || count >= max} onClick={() => change(service, 1)}><Icon name="plus" size={14} color="currentColor" /></button>
+              <button aria-label="Ajouter un" disabled={busy || !!blocked || count >= max} onClick={() => change(service, 1)}><Icon name="plus" size={14} color="currentColor" /></button>
             </div>
           </li>;
         })}</ul>
@@ -73,9 +99,10 @@ export function ServicesCard({ view }: { view: ReservationView }) {
         <span>{chosen.length ? chosen.map(service => `${quantities[service.id]} × ${service.name}`).join(' · ') : 'Aucun service choisi'}</span>
         <strong>{euros(total)}</strong>
       </div>
+      {!!issue && <p className="sv-error" role="alert">{issue}</p>}
       {confirmed && <p className="sv-done" role="status"><Icon name="check" size={16} color="currentColor" />{chosen.length ? 'Ajouté à votre voyage.' : 'Services retirés de votre voyage.'}</p>}
-      <button className="cf-btn" disabled={!changed} onClick={save}>
-        {hasSaved ? (chosen.length ? 'Mettre à jour' : 'Retirer mes services') : 'Ajouter à mon voyage'}<Icon name="check" size={18} color="currentColor" />
+      <button className="cf-btn" disabled={busy || (!changed && !issue)} onClick={() => void save()}>
+        {busy ? 'Enregistrement…' : hasSaved ? (chosen.length ? 'Mettre à jour' : 'Retirer mes services') : 'Ajouter à mon voyage'}<Icon name="check" size={18} color="currentColor" />
       </button>
       <p className="sv-note">Démonstration, sans paiement · jusqu’à {max} par service ({max} voyageur{max > 1 ? 's' : ''}).</p>
     </div>

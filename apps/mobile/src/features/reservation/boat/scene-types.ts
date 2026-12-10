@@ -14,6 +14,8 @@ export type BoatSceneProps = {
   highlight?: string[];
   /** Guidage : trajet, position et destination sur le pont affiché, places des garages. */
   guide?: GuideOverlayData | null;
+  /** Pause route effects when the native map is not the active screen. */
+  animateGuide?: boolean;
   /** Clic directement sur un pont dans la 3D. */
   onSelectDeck?: (deckId: ShipDeckId) => void;
   padding: { top: number; bottom: number; fitBottom: number; left?: number; right?: number; spanX?: number; spanY?: number }; reduceMotion: boolean;

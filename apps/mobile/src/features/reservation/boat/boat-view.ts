@@ -45,3 +45,11 @@ export function anchorView(view: BoatView, anchor: { x: number; z: number }, x: 
   view.panX = clamp(view.panX + anchor.x - next.x, -15.8, 15.8);
   view.panZ = clamp(view.panZ + anchor.z - next.z, -3.3, 3.3);
 }
+
+/** One touch pans; a two-touch distance changes zoom without changing orientation. */
+export function applyBoatGesture(start: BoatView, anchor: { x: number; z: number }, startDistance: number, point: { x: number; y: number; distance: number }, viewport: MapViewport): BoatView {
+  const next = { ...start };
+  if (point.distance > 0 && startDistance > 10) next.zoom = clamp(start.zoom * point.distance / startDistance, minZoom, maxZoom);
+  anchorView(next, anchor, point.x, point.y, viewport);
+  return next;
+}

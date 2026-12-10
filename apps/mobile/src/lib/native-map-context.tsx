@@ -12,7 +12,7 @@ function useMapState() {
   const [target, setTarget] = useState<GuideTarget | null>(null);
   const [deck, setDeck] = useState<ShipDeckId>('7');
   const [display, setDisplay] = useState<'3d' | '2d'>('3d');
-  const [navigation, setNavigation] = useState<'hidden' | 'compact' | 'expanded'>('hidden');
+  const [navigation, setNavigation] = useState<'hidden' | 'expanded'>('hidden');
   const [sceneStatus, setSceneStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [stepFree, setStepFree] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
@@ -67,7 +67,7 @@ function useMapState() {
   const readyScene = useCallback(() => setSceneStatus('ready'), []);
   return { from, target, end, chooseFrom, chooseTarget, scan, deck, setDeck, display, setDisplay, navigation, setNavigation, sceneStatus, failScene, readyScene,
     stepFree, setStepFree, reduceMotion, route, computing, routeError, samePlace, tracker, current, nextStep,
-    blocked, clearRoute: () => { setTarget(null); setTracker(initialTracker()); setNavigation('expanded'); } };
+    blocked, clearRoute: () => { setTarget(null); setTracker(initialTracker()); } };
 }
 type MapState = ReturnType<typeof useMapState>;
 const Context = createContext<MapState | null>(null);
