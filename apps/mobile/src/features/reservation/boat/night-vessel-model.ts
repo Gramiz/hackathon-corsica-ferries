@@ -4,6 +4,7 @@ import { ModelBuilder, outline, svgPlanShape } from './vessel-model';
 import { svgDecks, svgHull } from './svg-decks.generated';
 import { deckHeight, toZ } from './boat-view';
 import { flatText } from './flat-text';
+import { liveryDecal, liveryTextures } from './livery-textures';
 import { deckExits, stairCages } from './ship-stairs';
 import { deckRooms, partitions } from './ship-rooms';
 import { garageDecks, garageRamps } from './ship-garage';
@@ -14,7 +15,7 @@ import type { DeckExit, DeckRoom, GarageDeck, GarageRamp, Opening, Rect, RoomKin
 // Les positions des cabines et l'identité des ponts viennent toujours de l'inventaire partagé.
 type P=[number,number];
 const white='#E7EDF5'; const trim='#8295B5'; const navy='#252B6A'; const warm='#F7C67A';
-const yellow='#FFDD32'; const red='#B3352E'; const black='#15171D'; const lifeboat='#EE5A2F';
+const yellow='#FFCB05'; const red='#B3352E'; const black='#15171D'; const lifeboat='#EE5A2F';
 // Hauteur du haut de la coque jaune (fin des ponts garages, sous le pont 4).
 const yellowTop=1.14;
 function windows(builder: ModelBuilder, y: number, length=27.8, z=3.22, w=.42, h=.19) {
@@ -760,16 +761,24 @@ export function createNightVesselModel() {
     hull.box(16.1,-1.1,side*(hullSide(16.1,side)+.01),1.1,.55,.03,black);
     for(const x of [14.9,15.8]) hull.box(x,.82,side*(hullSide(x,side)+.01),.28,.16,.03,black);
   }
-  // Tête de Maure entre « corsica ferries » et « sardinia ferries ».
-  const logoX=-.37;
-  for(const side of [-1,1] as const) moorHead(hull,logoX,-.35,side*(hullSide(logoX,side)+.008),side,1.3);
+  // Logo de la coque : le vrai logo « corsica ferries · sardinia ferries » (image), centré sur la
+  // tête de Maure ; à défaut d'images (hors navigateur), lettrage et tête de Maure dessinés.
+  const logoX=-.37; const livery=liveryTextures();
+  if(!livery) for(const side of [-1,1] as const) moorHead(hull,logoX,-.35,side*(hullSide(logoX,side)+.008),side,1.3);
   const hullGroup=finish(hull); hullGroup.name='night-hull'; root.add(hullGroup);
   // Lettrage de la coque, lu de gauche à droite sur chaque flanc comme sur les photos.
   for(const side of [-1,1] as const) {
     const z=(x:number)=>side*(hullSide(x,side)+.015);
     const at=(offset:number)=>logoX+side*offset;
-    paint(root,'corsica ferries',at(-5.1),-.82,z(at(-5.1)),side,7.3,1.5,.022);
-    paint(root,'sardinia ferries',at(5.6),-.82,z(at(5.6)),side,8.4,1.5,.022);
+    if(livery) {
+      // Image 1280 × 141, tête de Maure à 48,8 % de la largeur : placée à logoX sur chaque flanc.
+      const width=18.2; const centre=logoX+side*.012*width;
+      const flank=Math.max(...[-1,-.5,0,.5,1].map(k=>hullSide(centre+k*width/2,side)));
+      root.add(liveryDecal(livery.hull,centre,-.3,side*(flank+.02),side,width,width*141/1280));
+    } else {
+      paint(root,'corsica ferries',at(-5.1),-.82,z(at(-5.1)),side,7.3,1.5,.022);
+      paint(root,'sardinia ferries',at(5.6),-.82,z(at(5.6)),side,8.4,1.5,.022);
+    }
     paint(root,'MEGA SERENA',15.1,.2,z(15.1),side,1.5);
     paint(root,'MEGA SERENA',-15.4,.45,z(-15.4),side,1.2);
     paint(root,'GENOVA',-15.4,.22,z(-15.4),side,.55);
@@ -916,7 +925,8 @@ export function createNightVesselModel() {
   for(const [x0,x1,half,y0,y1,color] of [[-5.9,-1.36,1.15,0,.55,navy],[-5.78,-1.38,1.12,.55,2.1,yellow],[-5.6,-1.42,1.1,2.1,2.7,navy]] as const) {
     top.slab(rounded(x0,x1,half),base+y0,color,y1-y0);
   }
-  for(const side of [-1,1] as const) moorHead(top,-3.58,base+1.32,side*1.12,side,1.15);
+  const funnelMoor=liveryTextures();
+  if(!funnelMoor) for(const side of [-1,1] as const) moorHead(top,-3.58,base+1.32,side*1.12,side,1.15);
   top.slab(rounded(-5.2,-1.8,.75),base+2.7,black,.85);
   const crown=rounded(-5.5,-1.45,1.08).getSpacedPoints(26);
   for(const point of crown.slice(0,-1)) top.box(point.x,base+2.7,-point.y,.07,.85,.07,black);
@@ -962,6 +972,8 @@ export function createNightVesselModel() {
     board.position.set(1.9,t+1.16,side*2.32); topGroup.add(board);
     paint(topGroup,'MEGA SERENA',1.9,t+1.09,side*2.345,side,1.8);
   }
+  // Tête de Maure de la cheminée (image du logo), sur la bande jaune de chaque bord.
+  if(funnelMoor) for(const side of [-1,1] as const) topGroup.add(liveryDecal(funnelMoor.moor,-3.58,base+1.32,side*1.135,side,1.14*98/110,1.14));
   root.add(topGroup);
   return root;
 }

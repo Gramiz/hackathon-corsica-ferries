@@ -1,14 +1,14 @@
 /* Animation d'entrée sur le site */
-.intro-ship-brand { font-family:Georgia,'Times New Roman',serif; font-size:13px; font-weight:700; fill:#252B6A; letter-spacing:-.2px; }
 .intro-ship-name { font-family:inherit; font-size:5.5px; font-weight:800; fill:#252B6A; letter-spacing:.6px; }
 .intro { position:fixed; inset:0; z-index:1000; overflow:hidden; cursor:pointer; background:linear-gradient(180deg,#FFED00 0%,#FFE600 58%,#252B6A 58%); display:flex; align-items:center; justify-content:center; }
 .intro--leaving { animation:intro-out .65s cubic-bezier(.7,0,.3,1) forwards; pointer-events:none; }
 .intro-sun { position:absolute; width:46vmin; height:46vmin; border-radius:50%; background:radial-gradient(circle,#FFFFFF 0%,rgba(255,255,255,0) 70%); opacity:.55; top:12%; left:50%; transform:translateX(-50%) scale(.6); animation:intro-sun 2.4s ease-out both; }
 .intro-brand { position:relative; z-index:2; text-align:center; margin-top:-44vh; color:var(--cf-navy,#252B6A); }
-.intro-logo { margin:0; font-family:Georgia,'Times New Roman',serif; font-size:clamp(38px,8vw,84px); font-weight:700; letter-spacing:-1px; animation:intro-logo .9s .25s cubic-bezier(.2,.8,.2,1) both; }
+.intro-logo { margin:0; line-height:0; animation:intro-logo .9s .25s cubic-bezier(.2,.8,.2,1) both; }
+.intro-logo img { display:block; width:clamp(220px,34vw,440px); height:auto; margin:0 auto; }
 .intro-tagline { margin:6px 0 0; font-size:clamp(13px,1.6vw,17px); font-weight:800; letter-spacing:3px; text-transform:uppercase; animation:intro-tag .7s .8s ease-out both; }
 .intro-sea { position:absolute; left:0; right:0; top:58%; height:42%; }
-.intro-ship { --ship-w:clamp(260px,40vw,520px); position:absolute; width:var(--ship-w); overflow:visible; bottom:calc(100% - 26px); left:0; animation:intro-sail 2.6s cubic-bezier(.3,.1,.2,1) both, intro-bob 1.2s ease-in-out infinite alternate; filter:drop-shadow(0 6px 8px rgba(0,0,0,.18)); }
+.intro-ship { --ship-w:clamp(260px,40vw,520px); position:absolute; width:var(--ship-w); overflow:visible; bottom:calc(100% - var(--ship-w) * .055); left:0; animation:intro-sail 2.6s cubic-bezier(.3,.1,.2,1) both, intro-bob 1.2s ease-in-out infinite alternate; filter:drop-shadow(0 6px 8px rgba(0,0,0,.18)); }
 .intro-wave { position:absolute; left:-10%; width:120%; height:44px; top:-22px; }
 .intro-wave path { fill:#252B6A; }
 .intro-wave--back { opacity:.55; top:-30px; animation:intro-wave 3s linear infinite; }

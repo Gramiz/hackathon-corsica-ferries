@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { cabins as catalog, firstNameOf, maxGroupMembers, type RecordedCabin, type ReservationView, type Sailing } from '@corsica/shared';
+import { cabins as catalog, describeCabinTypes, firstNameOf, maxGroupMembers, type RecordedCabin, type ReservationView, type Sailing } from '@corsica/shared';
 import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
@@ -90,7 +90,7 @@ function BoardingPass({ view }: { view: ReservationView }) {
   const children = reservation.passengers.filter(item => item.kind === 'child').length;
   const babies = reservation.passengers.filter(item => item.kind === 'baby').length;
   const detail = [adults && plural(adults, 'adulte'), children && plural(children, 'enfant'), babies && plural(babies, 'bébé')].filter(Boolean).join(' · ');
-  const cabinText = reservation.cabinCount === 0 ? 'Sans cabine' : cabins.length ? cabins.map(cabin => cabin.id).join(' · ') : `${plural(reservation.cabinCount, 'cabine')} à choisir`;
+  const cabinText = reservation.cabinCount === 0 ? 'Sans cabine' : cabins.length ? cabins.map(cabin => cabin.id).join(' · ') : reservation.cabinTypes?.length ? `${describeCabinTypes(reservation.cabinTypes)} · numéros à choisir` : `${plural(reservation.cabinCount, 'cabine')} à choisir`;
   return <article className="home-card pass" aria-label="Carte d’embarquement">
     <div className="pass-body">
       <div className="pass-main">
@@ -150,7 +150,7 @@ function CabinCard({ view }: { view: ReservationView }) {
       </div>
     </> : choose ? <>
       <div className="card-head"><span className="card-icon"><Icon name="bed" size={24} color="#252B6A" /></span><div><h2 id="cabin-title">{plural(group ? groupMissing : reservation.cabinCount, 'cabine')} à choisir</h2><p className="card-sub">{group ? 'Pour tout le groupe' : 'Comprise' + (reservation.cabinCount > 1 ? 's' : '') + ' dans votre billet'}</p></div></div>
-      <p className="card-text">Explorez le navire en 3D ou sur le plan, pont par pont, et choisissez où vous dormirez. Aucun paiement supplémentaire.</p>
+      <p className="card-text">{!group && reservation.cabinTypes?.length ? <>Votre billet prévoit <strong>{describeCabinTypes(reservation.cabinTypes)}</strong>. Choisissez leurs numéros sur le plan du navire, pont par pont. Aucun paiement supplémentaire.</> : 'Explorez le navire en 3D ou sur le plan, pont par pont, et choisissez où vous dormirez. Aucun paiement supplémentaire.'}</p>
       {reservation.accessible && <div className="card-badge"><Icon name="access" size={18} color="#0A74DA" />Les cabines adaptées PMR sont mises en avant</div>}
       <button className="cf-btn cf-btn--big" onClick={() => void open()} disabled={busy}>{busy ? 'Ouverture du plan…' : 'Choisir mes cabines'}<Icon name="arrow" size={20} color="currentColor" /></button>
     </> : <>

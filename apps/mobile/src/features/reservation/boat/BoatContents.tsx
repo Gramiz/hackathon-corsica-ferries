@@ -5,6 +5,7 @@ import { cabinDecks, shipDecks } from '@corsica/shared';
 import { angleDelta,deckHeight,nightDeckHeight,mapCenterX,mapTargetCenterY,mapScale,type MapViewport,type SceneMotion } from './boat-view';
 import { createVesselModel,disposeVesselModel } from './vessel-model';
 import { createNightVesselModel } from './night-vessel-model';
+import { onLiveryLoaded } from './livery-textures';
 import { CabinLabels,DeckCabins } from './CabinMeshes';
 import { PoiMarkers } from './PoiMarkers';
 import { SelectedCabinMarker } from './SelectedCabinMarker';
@@ -82,6 +83,8 @@ export const Vessel = memo(function Vessel({ deckId, cabins, occupied, selected,
     return { group, level: group.userData.deckLevel as number, materials, meshes };
   }) : [],[night,model]);
   useLayoutEffect(() => { invalidate(3); },[model,selected,occupied,compatible,selectedPoi,invalidate]);
+  // Images de la livrée (logo de la coque, tête de Maure) : redessiner à leur arrivée.
+  useEffect(() => onLiveryLoaded(() => invalidate(2)), [invalidate]);
   useEffect(() => () => disposeVesselModel(model), [model]);
   // Pont actif opaque ; ponts inférieurs translucides ; ponts supérieurs qui s'envolent et s'estompent.
   const fadeTarget=(deckLevel:number)=>exploded ? 1 : deckLevel===level ? 1 : deckLevel<level ? (deckLevel===3.5 ? 0 : .32) : 0;

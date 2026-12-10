@@ -3,8 +3,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import {
   cabins, contextSelectionIssue, createSelectionResult, demoSailingById, distributeCabins, groupCodePattern, initialsOf, normalizeGroupCode, maxGroupMembers,
-  neighbourRank, proposeNeighbourCabins, findParkingSpot, reservationRefPattern, searchOfReservation, crossingPrice,
-  type CabinSelectionContext, type GroupMember, type NeighbourProposal, type Passenger, type Reservation, type ReservationVehicle,
+  neighbourRank, proposeTypedNeighbours, remainingCabinTypes, findParkingSpot, reservationRefPattern, searchOfReservation, crossingPrice,
+  type CabinSelectionContext, type CabinType, type GroupMember, type NeighbourProposal, type Passenger, type Reservation, type ReservationVehicle,
   type ReservationView, type SelectionMember, type TravelGroupView,
 } from '@corsica/shared';
 import { reservationFixtures } from './fixtures';
@@ -13,7 +13,7 @@ import { reservationFixtures } from './fixtures';
 // cabines choisies. Aucun nombre, tarif ou contexte envoyé par le navigateur ne fait foi.
 type Db = Pool | PoolClient;
 type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ role: string; group_id: string } | undefined>;
-interface ReservationRow { ref: string; sailing_id: string; holder_name: string; passengers: Passenger[]; vehicle: ReservationVehicle | null; cabin_count: number; accessible: boolean; booked_at: Date; linked_ref: string | null; }
+interface ReservationRow { ref: string; sailing_id: string; holder_name: string; passengers: Passenger[]; vehicle: ReservationVehicle | null; cabin_count: number; cabin_types: CabinType[]; accessible: boolean; booked_at: Date; linked_ref: string | null; }
 interface GroupRow { id: string; code: string; sailing_id: string; captain_ref: string; created_at: Date; }
 interface ContextEntry { context: CabinSelectionContext; sessionGroup: string; ref: string; scope: string[]; fixed: string[]; members: SelectionMember[]; groupId: string | null; }
 
@@ -22,7 +22,7 @@ const byId = new Map(cabins.map(cabin => [cabin.id, cabin]));
 export const publicName = (name: string) => { const parts = name.trim().split(/\s+/); return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1]![0]}.` : parts[0]!; };
 const toReservation = (row: ReservationRow): Reservation => ({
   ref: row.ref, sailingId: row.sailing_id, holderName: row.holder_name, passengers: row.passengers, vehicle: row.vehicle,
-  cabinCount: row.cabin_count, accessible: row.accessible, bookedAt: new Date(row.booked_at).toISOString(),
+  cabinCount: row.cabin_count, cabinTypes: row.cabin_types ?? [], accessible: row.accessible, bookedAt: new Date(row.booked_at).toISOString(),
 });
 const refParam = { type: 'string', pattern: reservationRefPattern.source } as const;
 class HttpIssue extends Error { constructor(readonly status: number, message: string) { super(message); } }
@@ -48,7 +48,7 @@ async function groupView(db: Db, group: GroupRow): Promise<TravelGroupView> {
   const recorded = await cabinsOf(db, rows.map(row => row.ref));
   const parking = await parkingOf(db, rows.map(row => row.ref));
   const members: GroupMember[] = rows.map(row => ({
-    ref: row.ref, holderName: publicName(row.holder_name), initials: initialsOf(row.holder_name), cabinCount: row.cabin_count,
+    ref: row.ref, holderName: publicName(row.holder_name), initials: initialsOf(row.holder_name), cabinCount: row.cabin_count, cabinTypes: row.cabin_types ?? [],
     passengerCount: row.passengers.length, accessible: row.accessible, joinedAt: new Date(row.joined_at).toISOString(),
     captain: row.ref === group.captain_ref, cabinIds: recorded.filter(item => item.reservation_ref === row.ref).map(item => item.cabin_id),
     vehicleLabel: row.vehicle?.label ?? null, parkingSpotId: parking.get(row.ref)?.spotId ?? null,
@@ -136,6 +136,7 @@ export function registerReservations(app: FastifyInstance, pool: Pool, demoMode:
       ref: item.ref, holderName: item.ref === row.ref ? item.holder_name : publicName(item.holder_name), initials: initialsOf(item.holder_name),
       cabinCount: item.cabin_count, passengerCount: item.passengers.length, accessible: item.accessible, captain: item.ref === captain,
       fixedCabinIds: fixedOf(item.ref).slice(0, item.cabin_count),
+      cabinTypes: remainingCabinTypes(item.cabin_types ?? [], fixedOf(item.ref).slice(0, item.cabin_count).map(id => byId.get(id)!)),
     }));
     const fixed = members.flatMap(member => member.fixedCabinIds);
     const current = recorded.filter(item => !fixed.includes(item.cabin_id)).map(item => item.cabin_id);
@@ -145,6 +146,7 @@ export function registerReservations(app: FastifyInstance, pool: Pool, demoMode:
     const context: CabinSelectionContext = {
       version: 1, contextId: randomUUID(), reservationId: row.ref, journey: { sailing, search, crossingCents: crossingPrice(sailing, search) },
       requiredCabinCount: members.reduce((sum, member) => sum + member.cabinCount - member.fixedCabinIds.length, 0),
+      cabinTypes: members.flatMap(member => member.cabinTypes ?? []),
       availableCabinIds: await freeCabins(pool, row.sailing_id, current), expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
       currentCabinIds: current, fixedCabinIds: fixed, mode: group ? 'group' : 'single', readOnly: !!group && captain !== row.ref,
       members, peopleCount: withCabins.reduce((sum, member) => sum + member.passengerCount, 0), accessibleRequired: withCabins.some(member => member.accessible),
@@ -183,7 +185,7 @@ export function registerReservations(app: FastifyInstance, pool: Pool, demoMode:
         await client.query('DELETE FROM reservation_cabins WHERE reservation_ref = ANY($1::text[]) AND NOT (cabin_id = ANY($2::text[]))', [entry.scope, entry.fixed]);
         const distribution = context.mode === 'group'
           ? distributeCabins(entry.members.map(member => ({ ref: member.ref, quota: member.cabinCount - member.fixedCabinIds.length, accessible: member.accessible,
-            hasAccessibleCabin: member.fixedCabinIds.some(id => byId.get(id)?.accessible) })), ids, cabins)
+            hasAccessibleCabin: member.fixedCabinIds.some(id => byId.get(id)?.accessible), types: member.cabinTypes })), ids, cabins)
           : { ok: true as const, assignments: [{ ref: entry.ref, cabinIds: [...ids].sort() }] };
         if (!distribution.ok) throw new HttpIssue(400, distribution.issue);
         for (const assignment of distribution.assignments) for (const cabinId of assignment.cabinIds)
@@ -216,7 +218,9 @@ export function registerReservations(app: FastifyInstance, pool: Pool, demoMode:
     const linkedCabins = (await cabinsOf(pool, [linked.ref])).map(item => item.cabin_id);
     const ownCabins = (await cabinsOf(pool, [own.ref])).map(item => item.cabin_id);
     const available = await freeCabins(pool, own.sailing_id, ownCabins);
-    const result = proposeNeighbourCabins(linkedCabins, request.query.count ?? Math.max(1, own.cabin_count), available, cabins);
+    // Proposition limitée aux types de cabine prévus au billet (hublot, PMR).
+    const types = own.cabin_types?.length ? own.cabin_types : Array.from({ length: request.query.count ?? 1 }, () => ({ window: false, accessible: own.accessible }));
+    const result = proposeTypedNeighbours(linkedCabins, types, available, cabins);
     reply.header('Cache-Control', 'no-store');
     return { linked: { ref: linked.ref, holderName: publicName(linked.holder_name), cabinIds: linkedCabins }, ...result } satisfies NeighbourProposal;
   });

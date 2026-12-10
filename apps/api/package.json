@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
+    "db:clear-cabins": "tsx --env-file-if-exists=.env src/db/clear-cabins.ts",
     "test:integration": "node --import tsx --env-file-if-exists=.env --test test/api.test.ts"
   },
   "dependencies": {

@@ -2,18 +2,23 @@ import { cabins } from './boat';
 import type { Cabin } from './models';
 import type { JourneyDetails } from './journey';
 import { maxGroupCabins } from './reservation';
+import { cabinTypeIssue, type CabinType } from './cabin-types';
 
 export interface SelectionMember {
   ref: string; holderName: string; initials: string;
   cabinCount: number; passengerCount: number; accessible: boolean; captain: boolean;
   /** Cabines déjà choisies par ce membre lui-même : fixes, hors quota du capitaine. */
   fixedCabinIds: string[];
+  /** Types de cabine encore à choisir pour ce dossier (hors cabines fixes). */
+  cabinTypes?: CabinType[];
 }
 export interface CabinSelectionContext {
   version: 1; reservationId: string; journey: JourneyDetails;
   contextId: string;
   /** Cabines à choisir maintenant : 0 (pas de choix) à 4 pour un dossier, quota cumulé pour un groupe. */
   requiredCabinCount: number;
+  /** Type de chaque cabine à choisir, enregistré au billet : le plan ne propose que ces types. */
+  cabinTypes?: CabinType[];
   availableCabinIds: string[];
   expiresAt: string;
   /** Cabines déjà enregistrées et modifiables : présélectionnées à l'ouverture. */
@@ -42,6 +47,10 @@ export function contextSelectionIssue(context: CabinSelectionContext, ids: reado
   if (ids.length !== required) return required === 0 ? 'Ce billet ne comprend pas de cabine à choisir.' : `Choisissez exactement ${required} cabine${required > 1 ? 's' : ''}, comme prévu dans votre réservation.`;
   if (ids.some(id => !context.availableCabinIds.includes(id))) return 'Une cabine ne fait pas partie des disponibilités de votre réservation.';
   if (!required) return null;
+  if (context.cabinTypes) {
+    const typeIssue = cabinTypeIssue(context.cabinTypes, catalog.filter(cabin => ids.includes(cabin.id)));
+    if (typeIssue) return typeIssue;
+  }
   if (context.mode !== 'group' && required <= 4) return selectionIssue(context.journey, ids, catalog);
   const all = [...ids, ...(context.fixedCabinIds ?? [])];
   const chosen = cabins.filter(cabin => all.includes(cabin.id));
