@@ -183,7 +183,7 @@ Le SDK Android doit être accessible via `ANDROID_HOME` et ses dossiers `platfor
 ## Parcours du livrable web
 
 1. **Dossier existant** : l’API fournit traversée, voyageurs, nombre exact et liste des cabines disponibles.
-2. **Choix sur le bateau** : design « Traversée de nuit », modes 3D/plan/liste, propositions de cabines proches et sélection manuelle.
+2. **Choix sur le bateau** : design « Traversée de nuit », modes 3D/plan/liste, propositions de cabines proches et sélection manuelle. Le navire affiché est le Mega Serena : coque, ponts 7, 8 et 11, cloisons, cages d’escaliers, sorties et garages d’après ses plans. Les cabines des ponts 4, 5 et 6 restent un relevé de démonstration issu du plan public Mega Regina.
 3. **Retour au dossier** : validation côté serveur, puis retour des numéros ; aucune réservation ou retenue de disponibilité créée par le module.
 4. **Orientation à bord** : départ manuel ou lien d’un repère, destination cabine ou service, trajet sans escalier et incidents simulés.
 5. **Intégration** : `/integration-host.html` ouvre le module `/embed` dans une iframe ; le même point d’entrée prépare l’affichage en WebView.

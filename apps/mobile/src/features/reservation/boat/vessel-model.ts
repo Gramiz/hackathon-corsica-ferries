@@ -2,6 +2,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shipDecks, type ShipDeckId } from '@corsica/shared';
 import { deckHeight, toX, toZ } from './boat-view';
+import { svgDecks } from './svg-decks.generated';
+
+// Plan issu des SVG fournis : contour du pont en coordonnées monde (longueur, largeur).
+// La forme est posée à plat : y de la forme = -z du monde après la rotation de l'extrusion.
+export function svgPlanShape(outline: [number, number][]) {
+  const shape = new THREE.Shape();
+  outline.forEach(([length, width], i) => (i === 0 ? shape.moveTo(length, -width) : shape.lineTo(length, -width)));
+  shape.closePath();
+  return shape;
+}
 
 // Decorative geometry is batched by material. Furniture and windows add detail
 // without turning hundreds of pieces into hundreds of draw calls.
@@ -117,9 +127,13 @@ export function createVesselModel(deckId: ShipDeckId, exploded: boolean, dark: b
     const upper = deck.level >= 7;
     const length = deck.level >= 9 ? 28 : upper ? 31.7 : 33.6;
     const width = deck.level === 10 ? 4.1 : deck.level === 9 ? 5 : 6.35;
-    const shape = outline(length, width, !upper);
+    const plan = svgDecks[deck.id];
+    const shape = plan ? svgPlanShape(plan.outline) : outline(length, width, !upper);
     builder.slab(shape, y, ghost ? '#B7C7D0' : deck.id === deckId ? '#FAF8EF' : dark ? '#9CAEB9' : '#DCE3E3', .10, ghost ? .12 : 1);
     if (ghost) continue;
+    if (plan && deck.id === deckId) {
+      for (const cabin of plan.cabins) builder.box(cabin.x, y + .11, cabin.z, cabin.h * .9, .03, cabin.w * .9, '#D6E4E8');
+    }
     // Thin blue edges and a ribbon of windows distinguish the ship's storeys.
     for (const side of [-1, 1]) {
       builder.box(-1.3, y - .12, side * width / 2, length - 5, .1, .035, '#344E68');

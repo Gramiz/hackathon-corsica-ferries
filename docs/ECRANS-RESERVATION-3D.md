@@ -94,13 +94,13 @@ Chaque résultat affiche :
 >
 > 20:00 → 07:00 le lendemain · 11 h
 >
-> Mega Regina · cabines pour 4 disponibles
+> Mega Serena · cabines pour 4 disponibles
 >
 > 240 € pour 2 adultes, 2 enfants et 1 voiture
 >
 > Cabine à ajouter à l’étape suivante
 
-Tous ces éléments constituent un jeu de démonstration. Ils ne décrivent pas une affectation réelle du Mega Regina ni un prix commercial vérifié.
+Tous ces éléments constituent un jeu de démonstration. Ils ne décrivent pas une affectation réelle du Mega Serena ni un prix commercial vérifié.
 
 ### Règles d’interaction
 

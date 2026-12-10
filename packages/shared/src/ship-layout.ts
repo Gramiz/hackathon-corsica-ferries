@@ -1,6 +1,8 @@
 import type { Deck } from './models';
 
-// Relevé manuel des numéros du plan public Mega Regina (22/04/2022).
+// Relevé manuel des numéros du plan public Mega Regina (22/04/2022) : relevé de
+// démonstration issu de ce plan, affiché sur le Mega Serena (ponts 4 à 6 non relevés
+// sur les plans Mega Serena).
 // Coordonnées normalisées et volumes schématiques ; équipements/prix de démo.
 export interface PlanCabin { id: string; deck: Deck; x: number; y: number; width: number; height: number; }
 const layout: PlanCabin[] = [];
@@ -83,9 +85,9 @@ export const shipDecks = [
   { id: '4', level: 4, label: 'Cabines', cabins: true },
   { id: '5', level: 5, label: 'Cabines', cabins: true },
   { id: '6', level: 6, label: 'Cabines & réception', cabins: true },
-  { id: '7', level: 7, label: 'Restaurants & salons', cabins: false },
-  { id: '8', level: 8, label: 'Espaces de détente', cabins: false },
-  { id: '9', level: 9, label: 'Pont extérieur', cabins: false },
-  { id: '10', level: 10, label: 'Solarium', cabins: false },
+  { id: '7', level: 7, label: 'Cabines & information', cabins: false },
+  { id: '8', level: 8, label: 'Cabines & boutique', cabins: false },
+  { id: '9', level: 9, label: 'Restaurants & salons', cabins: false },
+  { id: '10', level: 10, label: 'Pont supérieur', cabins: false },
 ] as const;
 export type ShipDeckId = typeof shipDecks[number]['id'];

@@ -3,9 +3,9 @@ import { shipPois } from './places';
 import { cabinLayout } from './ship-layout';
 
 export const boat = {
-  id: 'mega-regina', name: 'Mega Regina', voyage: 'Toulon → Bastia',
+  id: 'mega-serena', name: 'Mega Serena', voyage: 'Toulon → Bastia',
   date: 'Traversée de démonstration', viewBox: '0 0 1040 190',
-  planSource: 'Plan public Mega Regina · 22 avril 2022',
+  planSource: 'Plans Mega Serena (coque, ponts 7, 8, 11) · cabines des ponts 4 à 6 : relevé de démonstration issu du plan public Mega Regina (22 avril 2022)',
 };
 export const nodes: RouteNode[] = [];
 export const edges: RouteEdge[] = [];

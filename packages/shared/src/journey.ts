@@ -21,8 +21,8 @@ export interface Sailing {
   departureTime: string;
   arrivalTime: string;
   duration: string;
-  vesselId: 'mega-regina';
-  vesselName: 'Mega Regina';
+  vesselId: 'mega-serena';
+  vesselName: 'Mega Serena';
   baseCents: number;
 }
 export interface JourneyDetails {
@@ -43,12 +43,12 @@ export function passengerLabel(search: JourneySearch) {
 }
 export function demoSailings(search: JourneySearch): Sailing[] {
   if (search.departure === search.arrival) return [];
-  // Catalogue fictif : chaque résultat utilise explicitement le modèle Mega Regina.
+  // Catalogue fictif : chaque résultat utilise explicitement le modèle Mega Serena.
   return [0, 1, 2].map(index => ({
     id: `demo:${search.departure}:${search.arrival}:${search.date}:${index}`,
     departure: search.departure, arrival: search.arrival, date: search.date,
     departureTime: ['18:30', '20:00', '21:00'][index]!, arrivalTime: ['06:30', '07:00', '08:30'][index]!,
-    duration: ['12 h', '11 h', '11 h 30'][index]!, vesselId: 'mega-regina', vesselName: 'Mega Regina', baseCents: [2400, 2900, 2100][index]!,
+    duration: ['12 h', '11 h', '11 h 30'][index]!, vesselId: 'mega-serena', vesselName: 'Mega Serena', baseCents: [2400, 2900, 2100][index]!,
   }));
 }
 export function crossingPrice(sailing: Sailing, search: JourneySearch) {
