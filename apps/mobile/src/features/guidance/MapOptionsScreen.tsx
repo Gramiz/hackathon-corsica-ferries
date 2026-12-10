@@ -1,13 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { anchorEndpoint, anchors, cabins, deckLabel, formatDuration, parseScan, resolveTarget, shipDecks, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
+import { anchorEndpoint, anchors, cabins, parseScan, resolveTarget, shipDecks, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
 import { useNativeMap } from '../../lib/native-map-context';
 import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
 import { Action, Body, Section } from '../../components/ui';
 import { Icon } from '../../components/Icon';
+import { RouteDetails } from './NavigationPanel';
 
 export default function MapOptionsScreen() {
   const { mode = 'destination', id } = useLocalSearchParams<{ mode?: string; id?: string }>();
@@ -16,18 +17,20 @@ export default function MapOptionsScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);
   const close = () => router.back();
+  const returnToMap = () => { router.dismissTo('/'); };
   const scanned = (raw: string) => {
     if (done.current) return;
     if (!map.scan(parseScan(raw))) { setIssue('Ce code ne correspond pas à un repère connu du navire.'); return; }
     done.current = true;
-    AccessibilityInfo.announceForAccessibility('Votre position a été mise à jour.'); close();
+    map.setNavigation('expanded');
+    AccessibilityInfo.announceForAccessibility('Votre position a été mise à jour.'); returnToMap();
   };
   const choose = (target: GuideTarget) => {
     if (mode === 'origin') { const point = resolveTarget(target); if (point) map.chooseFrom(point); }
     else map.chooseTarget(target);
-    close();
+    map.setNavigation('expanded'); returnToMap();
   };
-  const origin = (point: GuideEndpoint) => { map.chooseFrom(point); close(); };
+  const origin = (point: GuideEndpoint) => { map.chooseFrom(point); map.setNavigation('expanded'); returnToMap(); };
   const label = mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'decks' ? 'Choisir un pont' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
   const poi = shipPois.find(place => place.id === id);
   const match = (text: string) => text.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr'));
@@ -49,26 +52,9 @@ export default function MapOptionsScreen() {
         : mode === 'place' && poi ? <>
           <Text accessibilityRole="header" style={{ color: c.ink, fontSize: 28, fontWeight: '700' }}>{poi.label}</Text>
           <Body muted>Pont {poi.deck}</Body><Body>{poi.detail}</Body>
-          <Action title="M’y rendre" onPress={() => { map.chooseTarget({ kind: 'poi', id: poi.id }); close(); }} />
+          <Action title="M’y rendre" onPress={() => { map.chooseTarget({ kind: 'poi', id: poi.id }); returnToMap(); }} />
           <Action title="Je suis ici" secondary onPress={() => { const point = resolveTarget({ kind: 'poi', id: poi.id }); if (point) origin(point); }} />
-        </> : mode === 'route' ? <>
-          {trip.error && <Body muted>Informations de connexion à actualiser. La disponibilité des ascenseurs peut avoir changé.</Body>}
-          <View style={s.row}><View style={{ flex: 1 }}><Body>Sans escalier</Body><Body muted>Utiliser les ascenseurs</Body></View><Switch accessibilityLabel="Trajet sans escalier" value={map.stepFree} onValueChange={map.setStepFree} /></View>
-          {map.blocked.length > 0 && <Body>Un ascenseur est indisponible. Le calcul en tient compte.</Body>}
-          {map.computing && <Body>Calcul du trajet…</Body>}
-          {!map.route && !map.computing && <Body>{map.from && map.target ? 'Aucun trajet compatible avec ces options. Choisissez un autre départ ou demandez de l’aide à l’accueil.' : 'Choisissez un départ et une destination sur la carte.'}</Body>}
-          {map.route && <>
-            <Text accessibilityRole="header" style={{ color: c.ink, fontSize: 24, fontWeight: '700' }}>{map.tracker.status === 'arrived' ? 'Vous êtes arrivé' : `${map.route.metres} m · ${formatDuration(map.route.seconds)}`}</Text>
-            <Body>{map.from?.label} → {map.end?.label}</Body>
-            {map.route.steps.map((step, index) => <View key={index} style={{ gap: 6, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
-              <Text style={{ color: c.ink, fontSize: 20, fontWeight: index === map.tracker.step ? '700' : '500' }}>{index + 1}. {step.title}{index < map.tracker.step ? ' · terminée' : ''}</Text>
-              <Body>{step.detail}</Body><Body muted>{deckLabel(step.level)} · {step.metres} m · {formatDuration(step.seconds)}</Body>
-            </View>)}
-            {map.current && map.tracker.status !== 'arrived' && <Action title={map.current.transfer ? `Je suis arrivé au ${deckLabel(map.current.transfer.toLevel)}` : 'Je suis arrivé à destination'} onPress={map.nextStep} />}
-            <Action title="Terminer le guidage" secondary onPress={() => { map.clearRoute(); close(); }} />
-          </>}
-          <Body muted>Plan de démonstration. Pour évacuer, suivez la signalétique et les consignes de l’équipage.</Body>
-        </> : <>
+        </> : mode === 'route' ? <RouteDetails /> : <>
           {mode === 'origin' && <Action title="Scanner un QR code" onPress={() => router.setParams({ mode: 'scan' })} />}
           <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Rechercher une cabine ou un service" placeholder="Cabine, restaurant, boutique…" placeholderTextColor={c.secondary} autoCorrect={false} style={[s.input, { backgroundColor: c.surface, color: c.ink, borderColor: c.line }]} />
           {myCabins.some(cabin => match(cabin.id)) && <Section title="Mes cabines">{myCabins.filter(cabin => match(cabin.id)).map(cabin => row(`my${cabin.id}`, `Cabine ${cabin.id}`, `Pont ${cabin.deck}`, () => choose({ kind: 'cabin', id: cabin.id })))}</Section>}

@@ -44,3 +44,15 @@ Le billet, l’accessibilité des passages et les emplacements restent des donn�
 Après ajout de `expo-camera`, reconstruire le client natif (`npm run ios` ou `npm run android`) ; un ancien client de développement ne contient pas ce module. Le message d’autorisation est configuré dans `app.config.ts`.
 
 Le contrôle final a également vérifié le pont 4 et son marqueur de cabine en 3D, puis la bascule 2D : les panneaux restent au-dessus du plan, et le plan se centre sur la position ou la destination. Captures locales dans `tmp/native-app-review/` (non versionnées).
+
+## Carte et billet — refonte du 10 décembre 2026
+
+La carte s’ouvre sans en-tête ni panneau permanent. Le bateau occupe l’espace disponible au-dessus des onglets. Le bouton GPS ouvre un panneau non modal, développé, compact ou masqué ; masquer le panneau conserve le trajet et laisse manipuler la carte. Les sélecteurs et le scanner restent dans une feuille système. Le retour Android replie puis masque le panneau avant de quitter la carte. La commande « Pont n » partage sa présentation avec la sélection des cabines. Choisir une destination conserve le pont affiché ; la position déclarée puis les étapes du trajet déterminent le pont du guidage.
+
+Services et cabines du billet préparent le trajet dans le même état partagé. L’action « M’y rendre » d’une fiche revient à la carte, même lorsqu’elle a été ouverte depuis Services. Les lignes de services ne répètent plus cette action.
+
+Le billet reprend la structure de la carte d’embarquement web : départ/arrivée avec leurs dates, navire, titulaire, voyageurs, véhicule/plaque et cabines. Les règles de calendrier et les horaires indicatifs sont partagés dans `packages/shared/src/boarding-pass.ts`. L’arrivée du lendemain et les embarquements indicatifs la veille sont gérés. Les horaires restent des hypothèses de démonstration ; aucun QR officiel n’est fourni par le contrat actuel. L’app affiche donc un état indisponible et renvoie au billet officiel. Le motif QR décoratif du web n’est pas reproduit comme code valide.
+
+La liste des voyageurs et les actions de groupe se déplient. Les dossiers de démonstration ont été retirés de la page native. Le choix de cabines conserve les quotas, types, disponibilités et validations serveur, avec une commande de pont commune et les outils secondaires dans « Options du plan ». L’intro native existante est conservée.
+
+Validation de la refonte : TypeScript sur les trois workspaces ; 44 tests partagés et 28 tests de géométrie/gestes réussis ; exports iOS, Android et web réussis. Captures issues de l’iPhone 17 simulé, iOS 26.1, dans `tmp/mobile-redesign/` : carte 3D et panneau d’itinéraire via lien de repère, billet avec données en cache, variante sombre et texte agrandi. Les réglages du simulateur ont été rétablis. L’outil de contrôle interactif du simulateur est indisponible dans cette session : les gestes, boutons, défilements et transitions entre les fiches restent à vérifier manuellement, ainsi que caméra physique et Android. Ces captures ne constituent pas une validation complète du parcours interactif.
