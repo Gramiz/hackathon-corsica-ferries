@@ -5,6 +5,6 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: 'com.hackathon.corsicaferie', supportsTablet: false },
   android: { package: 'com.corsicacabines.hackathon', predictiveBackGestureEnabled: true },
   web: { bundler: 'metro',output: 'single',name: 'Corsica Ferries — Navire interactif' },
-  plugins: ['expo-router'], experiments: { typedRoutes: true },
+  plugins: ['expo-router', ['expo-camera', { cameraPermission: 'Autoriser Corsica Ferries à lire le QR code d’un repère pour vous situer à bord.', recordAudioAndroid: false, barcodeScannerEnabled: true }]], experiments: { typedRoutes: true },
 };
 export default config;

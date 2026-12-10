@@ -1,66 +1,91 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, Switch, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { boat, findRoute, originNode, nodes, shipPois } from '@corsica/shared';
-import { useBoat } from '../../lib/boat-context';
+import React, { Component, Suspense, lazy, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { cabins, formatDuration, pointAlong, shipDecks } from '@corsica/shared';
+import { useNativeMap } from '../../lib/native-map-context';
+import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
-import { Action, Body, Connection, Page, Section, Surface, Title } from '../../components/ui';
-import { BoatMap } from './BoatMap';
-import { Panel } from '../reservation/components';
 import { Icon } from '../../components/Icon';
-export default function GuidanceScreen() {
-  const { state, destination, setDestination, stepFree, setStepFree, connected, error, refresh } = useBoat();
-  const params = useLocalSearchParams<{ from?: string; place?: string; cabin?: string }>();
-  const starts = nodes.filter(node => node.id.includes('-corridor-'));
-  const validAnchor = starts.some(node => node.id === params.from);
-  const [from, setFrom] = useState(validAnchor ? params.from! : originNode);
-  const [choosing, setChoosing] = useState<'origin' | 'destination' | null>(null);
-  const [query, setQuery] = useState('');
-  const [arrived, setArrived] = useState(false);
-  const c = useColors();
-  const [targetId, setTargetId] = useState(() => typeof params.cabin === 'string' ? params.cabin : typeof params.place === 'string' ? `poi:${params.place}` : destination ?? 'poi:reception');
-  useEffect(() => {
-    if (typeof params.cabin === 'string') setTargetId(params.cabin);
-    else if (typeof params.place === 'string') setTargetId(`poi:${params.place}`);
-    setArrived(false);
-  }, [params.cabin, params.place]);
-  useEffect(() => { if (validAnchor) { setFrom(params.from!); setArrived(false); } }, [params.from]);
-  const cabin = state?.cabins.find(item => item.id === targetId);
-  const place = targetId.startsWith('poi:') ? shipPois.find(item => `poi:${item.id}` === targetId && !['access','exit'].includes(item.category)) : undefined;
-  const targetNode = cabin?.doorNode ?? (place ? `poi-${place.id}` : null);
-  const target = cabin ? `Cabine ${cabin.id}` : place?.label;
-  const start = starts.find(node => node.id === from)!;
-  const startLabel = (node: typeof start) => `${node.id.endsWith('-1') ? 'Couloir central avant' : node.id.endsWith('-2') ? 'Couloir central arrière' : node.label} · pont ${node.deck}`;
-  const blocked = state?.incidents.filter(i => i.active).map(i => i.edgeId) ?? [];
-  const route = targetNode ? findRoute(from, targetNode, { stepFree, blockedEdges: blocked }) : null;
-  const routeDecks = route ? [...new Set(route.nodeIds.map(id => nodes.find(node => node.id === id)!.deck))] : [];
-  const choices = [
-    ...(state?.cabins ?? []).map(item => ({ id: item.id, label: `Cabine ${item.id}`, deck: item.deck })),
-    ...shipPois.filter(item => !['access','exit'].includes(item.category)).map(item => ({ id: `poi:${item.id}`, label: item.label, deck: item.deck })),
-  ].filter(item => `${item.label} ${item.deck}`.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr')));
-  return <Page withHeader>
-    <Title title="Se repérer à bord" subtitle={`${boat.name} · plan de démonstration`} />
-    <Connection connected={connected} error={error} retry={() => void refresh()} />
-    <Surface>
-      <Body muted>{validAnchor && from === params.from ? 'Départ identifié par le lien du repère.' : 'Départ choisi manuellement.'} Position non suivie.</Body>
-      {!!params.from && !validAnchor && <Body style={{ color: c.danger }}>Ce repère est inconnu. Choisissez votre point de départ.</Body>}
-      <Pressable accessibilityRole="button" accessibilityLabel={`Modifier mon départ : ${startLabel(start)}`} onPress={() => setChoosing('origin')} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Icon name="pin" color={c.primary} /><Text style={{ color: c.ink, fontSize: 17, fontWeight: '600', flex: 1 }}>{startLabel(start)}</Text><Icon name="chevron" size={17} color={c.secondary} /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Choisir ma destination" onPress={() => { setQuery(''); setChoosing('destination'); }} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Icon name="compass" color={c.primary} /><Text style={{ color: c.ink, fontSize: 18, fontWeight: '700', flex: 1 }}>{target ?? 'Choisir une destination'}</Text><Icon name="chevron" size={17} color={c.secondary} /></Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><Body>Trajet sans escalier</Body><Switch accessibilityLabel="Trajet sans escalier" value={stepFree} onValueChange={setStepFree} /></View>
-    </Surface>
-    <Body muted>Trajets et accessibilité simulés, à remplacer par les plans officiels. Les sorties d’évacuation ne font pas partie de ce guidage.</Body>
-    {blocked.length > 0 && <Body style={{ color: c.danger }}>Un ascenseur est indisponible. Le trajet tient compte des incidents signalés.</Body>}
+import { Action, Body } from '../../components/ui';
+import { RoundButton } from '../reservation/components';
+import { initialBoatView, maxZoom, minZoom, type BoatView } from '../reservation/boat/boat-view';
+import type { GuideOverlayData } from '../reservation/boat/GuideOverlay';
+import { NativeDeckPlan } from './NativeDeckPlan';
 
-    <Section title={route ? 'Votre itinéraire' : 'Aucun trajet compatible'}>{route ? route.instructions.map((instruction, index) => <Body key={`${index}-${instruction}`}>{index + 1}. {instruction}</Body>) : <Body>Choisissez un autre départ ou contactez l’accueil pour être accompagné. Aucun passage par les escaliers n’est proposé si le trajet sans escalier est activé.</Body>}</Section>
-    {route && <Action title={arrived ? 'Vous êtes arrivé à destination' : 'Je suis arrivé à destination'} onPress={() => setArrived(true)} disabled={arrived} />}
-    {routeDecks.map(deck => <View key={deck} style={{ gap: 8 }}><Body style={{ fontWeight: '700' }}>Pont {deck}</Body><BoatMap deck={deck} cabins={state?.cabins ?? []} occupied={state?.occupiedCabinIds ?? []} selected={cabin ? [cabin.id] : []} route={route} /></View>)}
-    <Panel title={choosing === 'origin' ? 'Votre point de départ' : 'Où souhaitez-vous aller ?'} visible={!!choosing} onClose={() => setChoosing(null)}>
-      {choosing === 'origin' ? <><Body muted>Choisissez le repère le plus proche dans le plan de démonstration.</Body>{starts.map(node => <Pressable key={node.id} accessibilityRole="button" accessibilityState={{ selected: node.id === from }} onPress={() => { setFrom(node.id); setArrived(false); setChoosing(null); }} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: .5, borderColor: c.line }}><Text style={{ color: c.ink, fontSize: 16, flex: 1 }}>{startLabel(node)}</Text>{node.id === from && <Icon name="check" color={c.primary} />}</Pressable>)}</> : <>
-        <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Rechercher une cabine ou un service" placeholder="Restaurant, réception, chien, cabine…" placeholderTextColor={c.secondary} style={{ minHeight: 52, borderRadius: 12, padding: 16, color: c.ink, backgroundColor: c.surface, fontSize: 16 }} />
-        {!query && <Body muted>Recherchez un numéro pour retrouver une cabine. Les services sont affichés ci-dessous.</Body>}
-        {(query ? choices.slice(0, 60) : choices.filter(item => item.id.startsWith('poi:'))).map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => { setTargetId(item.id); setDestination(item.id); setArrived(false); setChoosing(null); }} style={{ minHeight: 56, paddingVertical: 12, borderBottomWidth: .5, borderColor: c.line }}><Body>{item.label}</Body><Body muted>Pont {item.deck}</Body></Pressable>)}
-        {query && !choices.length && <Body>Aucun lieu trouvé. Essayez un autre nom ou numéro.</Body>}
-      </>}
-    </Panel>
-  </Page>;
+const Scene = lazy(() => import('../reservation/BoatScene').then(module => ({ default: module.BoatScene })));
+const compatible = cabins.map(cabin => cabin.id);
+const empty: string[] = [];
+class SceneBoundary extends Component<{ children: React.ReactNode; onError: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onError(); }
+  render() { return this.state.failed ? null : this.props.children; }
 }
+
+export default function GuidanceScreen() {
+  const map = useNativeMap(); const c = useColors(); const inset = useSafeAreaInsets();
+  const dark = useColorScheme() === 'dark'; const trip = useTrip();
+  const [view, setView] = useState<BoatView>({ ...initialBoatView, yaw: -.75, tilt: .95 });
+  const [panelHeight, setPanelHeight] = useState(280);
+  const [headerHeight, setHeaderHeight] = useState(130);
+  const level = shipDecks.find(deck => deck.id === map.deck)!.level;
+  const guide = useMemo<GuideOverlayData>(() => ({
+    route: map.route?.steps.filter(step => step.level === level).flatMap(step => step.points) ?? [],
+    here: map.current ? (map.current.level === level ? { ...pointAlong(map.current, map.tracker.metres), radius: 2 } : null)
+      : map.from?.level === level ? { x: map.from.x, y: map.from.y, radius: 2 } : null,
+    target: map.end?.level === level ? { x: map.end.x, y: map.end.y } : null,
+  }), [map.route, map.current, map.tracker.metres, map.from, map.end, level]);
+  const options = (mode: string, id?: string) => router.push({ pathname: '/map-options', params: { mode, ...(id ? { id } : {}) } });
+  const selected = useMemo(() => map.target?.kind === 'cabin' ? [map.target.id] : [], [map.target]);
+  const ready = map.sceneStatus === 'ready';
+  const arrived = map.tracker.status === 'arrived';
+  const bottom = Math.max(inset.bottom, 12) + 60;
+  return <View style={[styles.page, { backgroundColor: c.background }]}>
+    {map.sceneStatus !== 'failed' && <View style={[StyleSheet.absoluteFill, { opacity: map.display === '3d' ? 1 : 0 }]} pointerEvents={map.display === '3d' ? 'auto' : 'none'} accessibilityElementsHidden={map.display !== '3d'}>
+      <SceneBoundary onError={map.failScene}><Suspense fallback={<View style={styles.center}><ActivityIndicator color={c.primary} accessibilityLabel="Préparation du navire" /></View>}>
+        <Scene deckId={map.deck} cabins={cabins} occupied={empty} selected={selected} compatible={compatible} view={view} onView={setView}
+          onSelect={id => map.chooseTarget({ kind: 'cabin', id })} onSelectPoi={id => options('place', id)} onSelectDeck={map.setDeck}
+          dark={dark} night exploded={false} selectedPoi={map.target?.kind === 'poi' ? map.target.id : null} guide={guide}
+          padding={{ top: inset.top + headerHeight + 20, bottom: panelHeight + bottom + 12, fitBottom: panelHeight + bottom + 12 }} reduceMotion={map.reduceMotion} onReady={map.readyScene} />
+      </Suspense></SceneBoundary>
+    </View>}
+    {map.display === '2d' && <NativeDeckPlan deck={map.deck} guide={guide} top={inset.top + headerHeight + 20} bottom={panelHeight + bottom + 12} onPoi={id => options('place', id)} />}
+    <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)} style={[styles.header, { top: inset.top + 8 }]} pointerEvents="box-none">
+      <View style={[styles.heading, { backgroundColor: c.surface }]}>
+        <View style={{ flex: 1 }}><Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>Carte du navire</Text><Text style={{ color: c.secondary, fontSize: 15 }}>{trip.view?.sailing.vesselName ?? 'Mega Serena'} · plan de démonstration</Text></View>
+        <RoundButton icon="layers" label={`Choisir un pont. Pont actuel : ${map.deck}`} onPress={() => options('decks')} />
+      </View>
+      <View style={[styles.segment, { backgroundColor: c.surface }]} accessibilityRole="tablist">
+        {(['3d', '2d'] as const).map(mode => <Pressable key={mode} accessibilityRole="tab" accessibilityState={{ selected: map.display === mode, disabled: mode === '3d' && map.sceneStatus === 'failed' }} disabled={mode === '3d' && map.sceneStatus === 'failed'} onPress={() => map.setDisplay(mode)} style={[styles.segmentItem, map.display === mode && { backgroundColor: c.muted }]}><Text style={{ color: c.ink, fontSize: 15, fontWeight: '600' }}>{mode === '3d' ? 'Vue 3D' : 'Plan 2D'}</Text></Pressable>)}
+      </View>
+    </View>
+    {map.display === '3d' && ready && <View style={[styles.tools, { top: inset.top + headerHeight + 24 }]}>
+      <RoundButton icon="reset" label="Recentrer le bateau" onPress={() => setView({ ...initialBoatView, yaw: -.75, tilt: .95 })} />
+      <RoundButton icon="plus" label="Zoomer" disabled={view.zoom >= maxZoom} onPress={() => setView(v => ({ ...v, zoom: Math.min(maxZoom, v.zoom * 1.3) }))} />
+      <RoundButton icon="minus" label="Dézoomer" disabled={view.zoom <= minZoom} onPress={() => setView(v => ({ ...v, zoom: Math.max(minZoom, v.zoom / 1.3) }))} />
+    </View>}
+    <View onLayout={event => setPanelHeight(event.nativeEvent.layout.height)} style={[styles.panel, { bottom, backgroundColor: c.surface }]}>
+      <ScrollView contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+      <View style={styles.panelTitle}><Text style={{ color: c.ink, fontSize: 20, fontWeight: '700', flex: 1 }}>Pont {map.deck}</Text><RoundButton icon="qr" label="Scanner un QR code pour me situer" onPress={() => options('scan')} /></View>
+      <Pressable accessibilityRole="button" accessibilityHint="Choisir votre position ou scanner un repère" onPress={() => options('origin')} style={styles.row}><Icon name="pin" color={c.primary} /><View style={{ flex: 1 }}><Text style={{ color: c.secondary, fontSize: 13 }}>Position déclarée</Text><Text style={{ color: c.ink, fontSize: 17 }}>{map.from?.label ?? 'Où êtes-vous ?'}</Text></View><Icon name="chevron" color={c.secondary} size={16} /></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => options('destination')} style={styles.row}><Icon name="compass" color={c.primary} /><Text style={{ color: c.ink, fontSize: 17, fontWeight: '600', flex: 1 }}>{map.end?.label ?? 'Où voulez-vous aller ?'}</Text><Icon name="chevron" color={c.secondary} size={16} /></Pressable>
+      {map.computing && <View style={styles.row}><ActivityIndicator color={c.primary} /><Body>Calcul de votre trajet…</Body></View>}
+      {map.samePlace && <Body muted>Vous avez choisi le même départ et la même arrivée.</Body>}
+      {!!map.routeError && <Body style={{ color: c.danger }}>{map.routeError}</Body>}
+      {map.from && map.target && !map.route && !map.computing && !map.samePlace && !map.routeError && <Body muted>{map.stepFree ? 'Aucun trajet sans escalier. Consultez les options ou demandez de l’aide à l’accueil.' : 'Aucun trajet trouvé depuis ce départ.'}</Body>}
+      {map.route ? <Action title={arrived ? 'Arrivé à destination · voir le trajet' : `${map.route.metres} m · ${formatDuration(map.route.seconds)} · Voir les étapes`} onPress={() => options('route')} />
+        : <Action title="Me situer" secondary onPress={() => options('origin')} />}
+      {map.sceneStatus === 'failed' && <Text style={{ color: c.secondary, fontSize: 13 }}>La 3D est indisponible. Le plan et le guidage restent accessibles.</Text>}
+      </ScrollView>
+    </View>
+  </View>;
+}
+const styles = StyleSheet.create({
+  page: { flex: 1 }, center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  header: { position: 'absolute', left: 16, right: 16, gap: 8, zIndex: 10 }, heading: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 8, borderRadius: 16 },
+  title: { fontSize: 24, fontWeight: '700' }, segment: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: 12, padding: 3 },
+  segmentItem: { minHeight: 48, minWidth: 92, alignItems: 'center', justifyContent: 'center', borderRadius: 9, paddingHorizontal: 12 },
+  tools: { position: 'absolute', right: 16, gap: 8, zIndex: 5 }, panel: { position: 'absolute', left: 16, right: 16, borderRadius: 16, padding: 16, gap: 8, maxHeight: '55%', zIndex: 10 },
+  panelTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 }, row: { minHeight: 48, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 12 },
+});
