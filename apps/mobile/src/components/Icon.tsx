@@ -16,6 +16,7 @@ const icons = {
   window: ['sun.max', 'sunny-outline'], info: ['info.circle', 'information-circle-outline'],
   clock: ['clock', 'time-outline'], pin: ['mappin', 'location-outline'], shield: ['checkmark.shield', 'shield-checkmark-outline'],
   mail: ['envelope', 'mail-outline'], lock: ['lock', 'lock-closed-outline'], ticket: ['ticket', 'ticket-outline'],
+  pets: ['pawprint', 'paw-outline'],
   food: ['fork.knife', 'restaurant-outline'], lounge: ['cup.and.saucer', 'cafe-outline'],
   exit: ['rectangle.portrait.and.arrow.right', 'exit-outline'], compass: ['location.north', 'compass-outline'],
 } as const;

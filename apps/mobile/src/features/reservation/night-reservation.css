@@ -86,3 +86,5 @@
 @media (prefers-reduced-motion:no-preference) {
   .night-voyage button {transition:background-color .16s ease-out,color .16s ease-out,border-color .16s ease-out;}
 }
+
+.night-quota { margin: 0 0 12px; color: var(--night-ink, #F4F6FC); font-size: 14px; line-height: 1.4; }

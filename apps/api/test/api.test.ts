@@ -102,27 +102,71 @@ test('les comptes de démo peuvent être désactivés', async () => {
   try { assert.equal((await production.inject({ method: 'POST', url: '/demo/sessions', payload: { role: 'crew' } })).statusCode, 404); }
   finally { await production.close(); }
 });
-test('le module valide une sélection sans réserver et recalcule les prix côté serveur', async () => {
-  const passenger=await token();
-  const search={ ...defaultSearch(),adults: 4,children: 2,babies: 0 };
-  const sailing=demoSailings(search)[0]!;
-  const payload={ reservationId: 'DEMO-TEST-001',cabinIds: ['6101','6103'],journey: { sailingId: sailing.id,search } };
-  const selected=await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload });
-  assert.equal(selected.statusCode,200); assert.equal(selected.json().cabinsTotalCents,undefined);
-  assert.equal(selected.json().cabinTotalCents,15300); assert.equal(selected.json().status,'selection');
-  assert.equal(selected.json().reservationId,payload.reservationId);
-  assert.equal((await pool.query('SELECT * FROM bookings')).rowCount,0);
-  const booked=await app.inject({ method: 'POST',url: '/bookings',headers: auth(passenger),payload: { cabinIds: ['6101'],journey: { sailingId: sailing.id,search: { ...search,adults: 2,children: 0 } } } });
-  assert.equal(booked.statusCode,201);
-  assert.equal((await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload })).statusCode,409);
+
+async function selectionContext(passenger: string, reservation = 'DEMO-FAMILLE-001') {
+  const response = await app.inject({ url: `/selection/contexts/${reservation}`, headers: auth(passenger) });
+  assert.equal(response.statusCode, 200);
+  return response.json();
+}
+test('le dossier mock fournit les disponibilités et le nombre exact, puis reçoit les numéros sans réserver', async () => {
+  const passenger = await token();
+  const context = await selectionContext(passenger);
+  assert.equal(context.requiredCabinCount, 2);
+  assert.ok(context.availableCabinIds.includes('6101'));
+  assert.ok(!context.availableCabinIds.includes('6107'));
+  const payload = { contextId: context.contextId, cabinIds: ['6101','6103'] };
+  const response = await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(passenger), payload });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().cabinTotalCents, 15300);
+  assert.equal(response.json().contextId, context.contextId);
+  assert.equal(response.json().reservationId, context.reservationId);
+  assert.equal(response.json().status, 'selection');
+  assert.equal((await pool.query('SELECT * FROM bookings')).rowCount, 0);
+  const booked = await app.inject({ method: 'POST', url: '/bookings', headers: auth(passenger), payload: { cabinIds: ['6101'], journey: { sailingId: context.journey.sailing.id, search: { ...context.journey.search, adults: 2, children: 0 } } } });
+  assert.equal(booked.statusCode, 201);
+  assert.equal((await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(passenger), payload })).statusCode, 409);
 });
-test('le module refuse une capacité insuffisante, ignore les prix clients et refuse un accès équipage', async () => {
-  const search={ ...defaultSearch(),adults: 4,children: 2,babies: 0 };
-  const payload={ reservationId: 'DEMO-TEST-002',cabinIds: ['6101'],journey: { sailingId: demoSailings(search)[0]!.id,search } };
-  const passenger=await token();
-  assert.equal((await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload })).statusCode,400);
-  const priced=await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(passenger),payload: { ...payload,cabinIds: ['6101','6103'],priceCents: 1 } });
-  assert.equal(priced.statusCode,200); assert.equal(priced.json().cabinTotalCents,15300);
-  const crew=await token('crew');
-  assert.equal((await app.inject({ method: 'POST',url: '/selection/validate',headers: auth(crew),payload })).statusCode,403);
+test('le serveur impose le quota et la liste du dossier malgré les champs falsifiés', async () => {
+  const passenger = await token();
+  const context = await selectionContext(passenger);
+  for (const cabinIds of [['6101'], ['6101','6103','6105'], ['6101','6101'], ['6101','6107']]) {
+    const response = await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(passenger), payload: { contextId: context.contextId, cabinIds, requiredCabinCount: cabinIds.length, priceCents: 1, availableCabinIds: cabinIds } });
+    assert.equal(response.statusCode, 400);
+  }
+  const priced = await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(passenger), payload: { contextId: context.contextId, cabinIds: ['6101','6103'], priceCents: 1 } });
+  assert.equal(priced.statusCode, 200); assert.equal(priced.json().cabinTotalCents, 15300);
+  const duo = await selectionContext(passenger, 'DEMO-DUO-001');
+  assert.equal(duo.requiredCabinCount, 1);
+  assert.equal((await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(passenger), payload: { contextId: duo.contextId, cabinIds: ['6101'] } })).statusCode, 200);
+  const adapted = await selectionContext(passenger, 'DEMO-PMR-001');
+  assert.equal((await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(passenger), payload: { contextId: adapted.contextId, cabinIds: ['6102'] } })).statusCode, 400);
+});
+test('les dossiers inconnus, expirés et les accès d’un autre groupe sont refusés', async () => {
+  const passenger = await token();
+  const other = await token('passenger', 'BBBB');
+  const crew = await token('crew');
+  assert.equal((await app.inject({ url: '/selection/contexts/UNKNOWN', headers: auth(passenger) })).statusCode, 404);
+  assert.equal((await app.inject({ url: '/selection/contexts/__proto__', headers: auth(passenger) })).statusCode, 404);
+  assert.equal((await app.inject({ url: '/selection/contexts/DEMO-DUO-001', headers: auth(crew) })).statusCode, 403);
+  const context = await selectionContext(passenger);
+  const payload = { contextId: context.contextId, cabinIds: ['6101','6103'] };
+  assert.equal((await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(other), payload })).statusCode, 410);
+  assert.equal((await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(crew), payload })).statusCode, 403);
+  const currentTime = Date.now;
+  try {
+    Date.now = () => currentTime() + 31 * 60_000;
+    assert.equal((await app.inject({ method: 'POST', url: '/selection/validate', headers: auth(passenger), payload })).statusCode, 410);
+  } finally { Date.now = currentTime; }
+});
+test('les plans et les itinéraires vers les services sont exposés par API', async () => {
+  const passenger = await token();
+  const plan = await app.inject({ url: '/vessels/mega-regina/plan', headers: auth(passenger) });
+  assert.equal(plan.statusCode, 200);
+  assert.equal(plan.json().illustrative, true);
+  assert.ok(plan.json().places.some((place: { id: string }) => place.id === 'palace'));
+  assert.equal(plan.json().cabins[0].phoneKey, null);
+  const route = await app.inject({ method: 'POST', url: '/vessels/mega-regina/routes', headers: auth(passenger), payload: { from: '5-corridor-1', to: 'poi-palace', stepFree: true } });
+  assert.equal(route.statusCode, 200);
+  assert.ok(route.json().route.nodeIds.includes('poi-palace'));
+  assert.equal((await app.inject({ method: 'POST', url: '/vessels/mega-regina/routes', headers: auth(passenger), payload: { from: '5-corridor-1', to: 'poi-sundeck', stepFree: true } })).statusCode, 422);
 });

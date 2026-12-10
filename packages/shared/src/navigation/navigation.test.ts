@@ -22,3 +22,13 @@ test('les points inconnus sont refusés et une arrivée au départ est valide', 
   assert.equal(findRoute('unknown', 'door-6101'), null);
   assert.equal(findRoute('door-6101', 'door-6101')?.cost, 0);
 });
+
+test('les services sont reliés aux ponts, avec un trajet sans escalier', () => {
+  const route = findRoute('5-corridor-1','poi-palace',{ stepFree: true });
+  assert.ok(route);
+  assert.ok(route.edgeIds.some(id => /^lift-(forward|aft)-6-7$/.test(id)));
+  assert.ok(!route.edgeIds.some(id => id.startsWith('stairs')));
+  assert.ok(route.nodeIds.includes('poi-palace'));
+  assert.equal(findRoute('5-corridor-1','poi-sundeck',{ stepFree: true }), null);
+  assert.ok(findRoute('5-corridor-1','poi-dog-demo'));
+});

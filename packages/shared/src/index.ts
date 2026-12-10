@@ -5,3 +5,6 @@ export * from './ship-layout';
 export * from './journey';
 export * from './cabin-groups';
 export * from './selection-contract';
+export * from './places';
+export * from './plan-import';
+export * from './vessel-plan';

@@ -13,6 +13,3 @@ export const bookingBodySchema = {
     } },
   },
 };
-export const selectionBodySchema = { ...bookingBodySchema,required: ['cabinIds','journey','reservationId'],properties: {
-  ...bookingBodySchema.properties,reservationId: { type: 'string',minLength: 1,maxLength: 80,pattern: '^[a-zA-Z0-9_-]+$' },
-} };

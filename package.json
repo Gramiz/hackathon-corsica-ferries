@@ -2,8 +2,13 @@
   "name": "corsica-cabines",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/*", "packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "postinstall": "node scripts/patch-expo-launcher.mjs",
     "dev:mobile": "npm run start --workspace @corsica/mobile",
@@ -19,7 +24,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration --workspace @corsica/api",
-    "test:mobile-core": "node --import tsx --test scripts/tests/boat-view.test.ts"
+    "test:mobile-core": "node --import tsx --test scripts/tests/boat-view.test.ts",
+    "plans:import": "node --import tsx scripts/import-plans.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

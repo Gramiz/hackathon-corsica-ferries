@@ -43,7 +43,7 @@ export interface BoatState {
 }
 export interface DemoSession { token: string; role: Role; groupId: string; }
 export interface ChangeEvent { type: 'state.changed'; reason: 'booking' | 'incident' | 'opening'; }
-export interface RouteNode { id: string; deck: Deck; x: number; y: number; label: string; }
+export interface RouteNode { id: string; deck: number; x: number; y: number; label: string; }
 export interface RouteEdge { id: string; from: string; to: string; cost: number; stairs?: boolean; label?: string; }
 export interface Route { nodeIds: string[]; edgeIds: string[]; cost: number; instructions: string[]; }
 export const formatPrice = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100);
