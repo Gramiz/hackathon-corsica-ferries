@@ -44,7 +44,7 @@ function PoiMarker({ poi, y, selected, motion, onSelect }: { poi: ShipPoi; y: nu
   // Nom du lieu affiché seulement au survol (ou une fois le lieu sélectionné, au toucher).
   const [hovered, setHovered] = useState(false);
   useEffect(() => { invalidate(); }, [hovered, invalidate]);
-  useEffect(() => () => { if (hovered) document.body.style.cursor = ''; }, [hovered]);
+  useEffect(() => () => { if (hovered && typeof document !== 'undefined') document.body.style.cursor = ''; }, [hovered]);
   const text = useMemo(() => flatText(poi.shortLabel, 11), [poi.shortLabel]);
   const icon = useMemo(() => iconGeometry(poi), [poi]);
   const width = Math.max(34, (text.boundingBox?.max.x ?? 0) - (text.boundingBox?.min.x ?? 0) + 24);

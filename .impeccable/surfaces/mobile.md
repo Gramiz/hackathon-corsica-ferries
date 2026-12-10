@@ -15,3 +15,7 @@ FIRST VIEWPORT: Réserver, ports/date/voyageurs/véhicule ; résultats de traver
 FORM: seed: none (pinned), « map interactif du bateau pour choisir sa cabinne », « on vois aussi leur prix », « la barre d’onglets native en bas », UX/UI cohérente avec Corsica Ferries.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+## Parcours à bord — 10 décembre 2026
+
+La demande actuelle remplace le parcours initial de vente par Carte / Services / Mon billet. Ouverture sur la carte, intro identique au web pendant la préparation réelle de la 3D, modèle web réutilisé. Onglets système persistants, formulaires présentés en feuille native, SF Symbols, zones tactiles de 48 points, texte redimensionnable, variantes clair/sombre et Réduire les animations. Le scan QR et le choix manuel définissent le départ. La destination et le trajet sont partagés entre les sections. Voir [APP-NATIVE.md](../../docs/APP-NATIVE.md) pour les sources Apple, le partage du code et les limites de validation.

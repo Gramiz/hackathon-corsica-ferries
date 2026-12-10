@@ -1,46 +1,52 @@
 import React, { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { firstNameOf } from '@corsica/shared';
+import { describeCabinTypes } from '@corsica/shared';
 import { Action, Body, Page, Section, Surface, Title } from '../../components/ui';
+import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
+import { useNativeMap } from '../../lib/native-map-context';
 import { useColors } from '../../theme';
 
-// Version native compacte de l'accueil ; le livrable principal est la version web (HomeScreen.web.tsx).
 export default function HomeScreen() {
-  const c = useColors();
-  const trip = useTrip();
+  const c = useColors(); const trip = useTrip(); const map = useNativeMap();
   const { openSelection } = useReservation();
-  const [code, setCode] = useState('');
-  const [issue, setIssue] = useState('');
+  const [code, setCode] = useState(''); const [issue, setIssue] = useState(''); const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<unknown>) => { setIssue(''); setBusy(true); try { await action(); } catch (error) { setIssue(error instanceof Error ? error.message : 'Action impossible.'); } finally { setBusy(false); } };
   const { view } = trip;
-  const run = async (action: () => Promise<unknown>) => { setIssue(''); try { await action(); } catch (error) { setIssue(error instanceof Error ? error.message : 'Action impossible.'); } };
-  if (!view) return <Page><Title title="Mon voyage" /><Body muted>{trip.error || 'Chargement de votre billet…'}</Body></Page>;
+  if (!view) return <Page><Title title="Mon billet" /><Body muted>{trip.error || 'Chargement de votre billet…'}</Body>{trip.error && <Action title="Réessayer" onPress={() => void trip.refresh()} />}</Page>;
   const { reservation, sailing, cabins, group, role } = view;
   return <Page>
-    {trip.recorded && <Surface style={{ backgroundColor: '#E3F4EB' }}><Body style={{ color: c.success, fontWeight: '700' }}>{trip.view?.cabins.length === 1 ? 'Votre cabine a bien été enregistrée' : 'Vos cabines ont bien été enregistrées'}</Body></Surface>}
-    <Title title={trip.recorded ? 'TOUT EST PRÊT POUR VOTRE TRAVERSÉE' : `Bonjour ${firstNameOf(reservation.holderName)}`} />
+    <Title title="Mon billet" subtitle={`Réservation ${reservation.ref}`} />
+    {trip.recorded && <Body style={{ color: c.success }}>Vos cabines ont été enregistrées.</Body>}
+    {(trip.error || trip.cached) && <Surface><Body muted>Dernier billet enregistré sur ce téléphone. Les informations sont à actualiser.</Body><Action title="Actualiser" secondary onPress={() => void trip.refresh()} /></Surface>}
     <Surface>
-      <Body style={{ fontSize: 26, fontWeight: '800' }}>{sailing.departure.toUpperCase()} → {sailing.arrival.toUpperCase()}</Body>
-      <Body>{sailing.date} · {sailing.departureTime} → {sailing.arrivalTime} · {sailing.vesselName}</Body>
-      <Body muted>{reservation.passengers.length} voyageurs{reservation.vehicle ? ` · ${reservation.vehicle.label}` : ''} · Réf. {reservation.ref}</Body>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Icon name="ferry" size={28} color={c.primary} /><Text style={{ color: c.ink, fontSize: 24, fontWeight: '700', flex: 1 }}>{sailing.departure} → {sailing.arrival}</Text></View>
+      <Body>{new Date(`${sailing.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
+      <Text style={{ color: c.ink, fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{sailing.departureTime} → {sailing.arrivalTime}</Text>
+      <Body muted>{sailing.vesselName}</Body>
+      <Body>{reservation.holderName}</Body>
+      <Body muted>{reservation.passengers.length} voyageurs{reservation.vehicle ? ` · ${reservation.vehicle.label}` : ''}</Body>
     </Surface>
-    <Section title={reservation.cabinCount ? 'Cabines' : 'Pas de cabine sur ce billet'}>
-      {!!reservation.cabinCount && (cabins.length
-        ? <Body>{cabins.map(cabin => `${cabin.id} (pont ${cabin.deck})${cabin.chosenByRef !== reservation.ref ? ` · choisie par ${cabin.chosenByName}` : ''}`).join('\n')}</Body>
-        : <Body muted>{role === 'member' ? 'Le capitaine du groupe choisit les cabines.' : `${reservation.cabinCount} cabine(s) à choisir.`}</Body>)}
-      {!!reservation.cabinCount && <Action title={cabins.length ? (role === 'member' ? 'Voir sur le plan' : 'Modifier') : role === 'member' ? 'Voir le plan' : 'CHOISIR MES CABINES'} onPress={() => void run(async () => { openSelection(await trip.loadSelection()); router.push('/cabins'); })} />}
+    <Section title={reservation.cabinCount > 1 ? 'Mes cabines' : 'Ma cabine'}>
+      {reservation.cabinTypes?.length > 0 && <Body>{describeCabinTypes(reservation.cabinTypes)}</Body>}
+      {cabins.length > 0 ? cabins.map(cabin => <Surface key={cabin.id}>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="bed" color={c.primary} /><View style={{ flex: 1 }}><Text style={{ color: c.ink, fontSize: 22, fontWeight: '700' }}>Cabine {cabin.id}</Text><Body muted>Pont {cabin.deck}{cabin.window ? ' · hublot' : ' · intérieure'}{cabin.accessible ? ' · PMR' : ''}</Body></View></View>
+        <Action title="Rejoindre cette cabine" onPress={() => { map.chooseTarget({ kind: 'cabin', id: cabin.id }); router.navigate('/'); }} />
+      </Surface>) : <Body muted>{reservation.cabinCount ? role === 'member' ? 'Le capitaine de votre groupe choisit les cabines.' : 'Choisissez les numéros des cabines prévues dans votre réservation.' : 'Ce billet ne comprend pas de cabine.'}</Body>}
+      {!!reservation.cabinCount && <Action title={cabins.length ? role === 'member' ? 'Voir mes cabines' : 'Modifier mes cabines' : role === 'member' ? 'Voir le plan des cabines' : 'Choisir mes cabines'} secondary busy={busy} onPress={() => void run(async () => { openSelection(await trip.loadSelection()); router.push('/cabins'); })} />}
     </Section>
+    <Section title="Voyageurs"><Surface>{reservation.passengers.map((person, i) => <Body key={`${person.name}-${i}`}>{person.name}{person.kind === 'child' ? ' · enfant' : person.kind === 'baby' ? ' · bébé' : ''}</Body>)}</Surface></Section>
     <Section title="Voyager ensemble">
-      {group ? <Surface><Body style={{ fontSize: 22, fontWeight: '800' }}>{group.code}</Body>{group.members.map(member => <Body key={member.ref}>{member.holderName} · {member.captain ? 'Capitaine' : 'Invité'}</Body>)}</Surface> : <>
-        <Action title="Créer un groupe" secondary onPress={() => void run(trip.createGroup)} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput value={code} onChangeText={value => setCode(value.toUpperCase())} placeholder="MER-4821" accessibilityLabel="Code du groupe" style={{ flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: c.line, paddingHorizontal: 12, color: c.ink }} />
-          <Action title="Rejoindre" onPress={() => void run(() => trip.joinGroup(code))} disabled={!code.trim()} />
-        </View>
+      {group ? <Surface><Text style={{ color: c.ink, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{group.code}</Text>{group.members.map(member => <Body key={member.ref}>{member.holderName} · {member.captain ? 'Capitaine' : 'Invité'}</Body>)}<Action title="Quitter le groupe" secondary busy={busy} onPress={() => void run(trip.leaveGroup)} /></Surface> : <>
+        <Action title="Créer un groupe" secondary busy={busy} onPress={() => void run(trip.createGroup)} />
+        <TextInput value={code} onChangeText={value => setCode(value.toUpperCase())} placeholder="Code du groupe" placeholderTextColor={c.secondary} autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Code du groupe" style={{ minHeight: 52, borderRadius: 12, backgroundColor: c.surface, padding: 14, color: c.ink, fontSize: 17 }} />
+        <Action title="Rejoindre le groupe" busy={busy} onPress={() => void run(() => trip.joinGroup(code))} disabled={!code.trim()} />
       </>}
-      {!!issue && <Body style={{ color: c.danger }}>{issue}</Body>}
     </Section>
+    {!!issue && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 17 }}>{issue}</Text>}
+    <Body muted>Données de démonstration. La carte d’embarquement officielle est fournie par votre transporteur.</Body>
+    <Section title="Dossiers de démonstration">{trip.demoReservations.filter(item => item.ref !== reservation.ref).map(item => <Action key={item.ref} title={item.label} secondary onPress={() => trip.setRef(item.ref)} />)}</Section>
   </Page>;
 }

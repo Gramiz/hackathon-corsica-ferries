@@ -17,6 +17,7 @@ export function liveryTextures(): Livery | null {
   return livery ??= { hull: load('/images/logo-coque.png'), moor: load('/images/tete-de-maure.png') };
 }
 export function onLiveryLoaded(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
+export function isLiveryReady() { return true; }
 /** Plaque plane portant une image de la livrée, tournée vers l'extérieur du flanc. */
 export function liveryDecal(texture: THREE.Texture, x: number, y: number, z: number, side: 1 | -1, width: number, height: number) {
   const material = new THREE.MeshBasicMaterial({ map: texture, alphaTest: .4, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2 });
