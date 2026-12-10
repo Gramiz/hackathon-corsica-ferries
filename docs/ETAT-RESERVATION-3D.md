@@ -53,7 +53,7 @@ Metro a été arrêté puis redémarré avec `--clear`. Le script racine `npm ru
 ## Disponible dans le code
 
 - Recherche en aller simple : ports, date, adultes/enfants/bébés, animaux, véhicule et gabarit, préférence de cabine et besoin d’une cabine adaptée.
-- Catalogue de traversées explicitement fictives sur le Mega Regina : choix de date, tri par prix ou horaire et prix pour les voyageurs et le véhicule.
+- Catalogue de traversées explicitement fictives sur le Mega Serena : choix de date, tri par prix ou horaire et prix pour les voyageurs et le véhicule.
 - Quatre onglets natifs : Réserver, Mes voyages, Mon groupe, Compte. SF Symbols sur iOS, Ionicons sur Android.
 - Vue 3D native plein écran, hors des onglets : Three.js, React Three Fiber native et Expo GL ; retour, déplacement à un doigt, rotation et pincement à deux doigts, bascule Plan / 3D, zoom, recentrage et vue éclatée.
 - Navigation entre les ponts 2, 3, 3C et 4 à 10. Les ponts 4/5/6 contiennent les cabines. Les autres niveaux représentent les garages et espaces communs.
@@ -97,6 +97,7 @@ npm run dev:mobile
 - Aucun horaire, tarif, gabarit commercial, équipement de cabine, réservation ou compte n’est synchronisé avec Corsica Ferries.
 - Les capacités, hublots, cabines adaptées et prix servent au scénario de démonstration ; le PDF seul ne confirme pas ces propriétés.
 - Le modèle représente le navire et ses ponts de façon simplifiée, sans intérieur photoréaliste ni relevé dimensionnel certifié.
+- Cloisons, cages d’escaliers, ascenseurs, sorties et garages sont relevés sur le plan général scanné du Mega Serena (voir [les sources](plans/SOURCES.md)) : positions approximatives, quatre cages décalées pour respecter les cabines SVG des ponts 7 et 8, gaines interrompues aux ponts de démonstration 4 à 6. Au pont 10, les roufs de la silhouette extérieure recouvrent les locaux relevés.
 - La localisation et les itinéraires restent simulés ; pas de scan QR ni de suivi Bluetooth.
 - L’optimisation et le paiement entre plusieurs titulaires indépendants ne sont pas implémentés. Le groupe de démonstration partage ses réservations par code ; ce mécanisme public n’est pas une autorisation de production.
 - Pas de paiement, récupération de mot de passe, vérification d’adresse e-mail ni notifications push. Aucun envoi TestFlight.
@@ -105,9 +106,10 @@ npm run dev:mobile
 
 ## Sources et assets
 
-- Numérotation : `packages/shared/src/ship-layout.ts`, transcrite depuis le [plan public conservé](plans/mega-regina-plan-public.pdf). Voir [les sources et limites du plan](plans/SOURCES.md).
+- Numérotation : `packages/shared/src/ship-layout.ts`, transcrite depuis le [plan public conservé du Mega Regina](plans/mega-regina-plan-public.pdf) : relevé de démonstration affiché sur le Mega Serena, dont l’app montre la coque et les ponts 7, 8 et 11 d’après ses plans. Voir [les sources et limites du plan](plans/SOURCES.md).
 - Modèle 3D : géométrie produite par le code dans `BoatScene.tsx`, à partir des coordonnées de démonstration.
 - Chiffres du plan : formes plates produites depuis la police Helvetiker de Three.js r187, copiée depuis le dépôt officiel ; licence conservée dans `apps/mobile/src/assets/FONT-LICENSE.txt`.
+- Aménagements : `apps/mobile/src/features/reservation/boat/ship-stairs.ts`, `ship-rooms.ts` et `ship-garage.ts` (types communs dans `ship-structure.ts`), rendus par `night-vessel-model.ts` et contrôlés par `npm run test:mobile-core`.
 - Navigation et marque : conventions existantes, couleurs documentées dans DESIGN.md.
 
 ## Vérifications de cette itération

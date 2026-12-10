@@ -3,7 +3,7 @@ import { shipDecks } from './ship-layout';
 import { shipPois } from './places';
 import type { VesselPlan } from './plan-import';
 export const demoVesselPlan: VesselPlan = {
-  version: 1, vesselId: boat.id, name: boat.name, source: 'Numéros issus du plan public de 2022 ; géométrie, équipements et circulation simulés.', illustrative: true,
+  version: 1, vesselId: boat.id, name: boat.name, source: 'Coque, ponts 7 à 10 et services d’après les plans du Mega Serena ; cabines des ponts 4 à 6 : numéros du plan public Mega Regina de 2022 ; circulation simulée.', illustrative: true,
   decks: shipDecks.map(deck => ({ id: deck.id, label: deck.label })),
   cabins: cabins.map(({ priceCents, ...cabin }) => ({ ...cabin, deck: String(cabin.deck), phoneKey: null })),
   nodes: nodes.map(node => ({ ...node, deck: String(node.deck) })),
