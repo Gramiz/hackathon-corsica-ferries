@@ -187,8 +187,9 @@ Le passager est déjà connecté (session de démonstration). Thème de jour ins
 1. **Accueil « Mon voyage » (`/`)** : carte d’embarquement du billet (traversée, horaires, voyageurs, véhicule, heure d’embarquement), carte « Cabines » (à choisir, choisies, ou en attente du capitaine) et bloc « Voyager ensemble ».
 2. **Choix des cabines (`/cabins`)** : navire en 3D ou plan 2D (bascule animée), rail des ponts (ou clic sur un pont dans la 3D : les ponts supérieurs s’envolent et s’estompent, les inférieurs deviennent translucides), filtres PMR et Vue mer, légende toujours visible, compteur « x / N », bouton VALIDER actif seulement au nombre exact. Sur téléphone : navire plein écran, rail compact en haut, fiche repliable en bas.
 3. **Validation** : l’API enregistre les cabines sur le billet, puis retour à l’accueil avec « Vos cabines ont bien été enregistrées » et le titre « Tout est prêt pour votre traversée ».
-4. **Orientation à bord (`/guidance`)** : « Me guider jusqu’à ma cabine » depuis l’accueil.
-5. **Intégration** : `/integration-host.html` ouvre le module `/embed` dans une iframe ; le même point d’entrée prépare l’affichage en WebView.
+4. **Me guider (`/guidance`)** : le passager se situe en scannant le QR code d’un palier (ou en touchant un repère sur le plan), puis suit son trajet pont par pont en 3D ou en plan 2D jusqu’à sa cabine, sa voiture ou un service. Voir « Guidage à bord » ci-dessous.
+5. **Mon véhicule** : sur l’accueil (billet avec véhicule), « Scanner ma place » enregistre la place du garage ; la carte montre ensuite garage, file, place, un mini-plan et « Me guider jusqu’à mon véhicule ».
+6. **Intégration** : `/integration-host.html` ouvre le module `/embed` dans une iframe ; le même point d’entrée prépare l’affichage en WebView.
 
 ### Couleurs des cabines
 
@@ -207,6 +208,17 @@ Le passager est déjà connecté (session de démonstration). Thème de jour ins
 - **Groupe par code** : depuis l’accueil, « Créer un groupe » donne un code `MER-1234` à partager (jusqu’à 4 billets de la même traversée). Les proches le saisissent dans « Rejoindre » (`mer 1234` ou `1234` sont acceptés).
 - **Le capitaine (celui qui invite) choisit toutes les cabines** : quota cumulé des billets du groupe. À la validation, la **répartition est automatique** : cabine PMR d’abord au billet PMR, puis le capitaine, puis les invités par ordre d’arrivée, en gardant les cabines proches ensemble. Les invités voient le plan en lecture seule et leurs cabines « choisies par … » sur leur accueil. Un invité qui avait déjà choisi ses cabines avant de rejoindre les garde.
 
+### Guidage à bord
+
+- **Se situer** : bouton « Scanner » toujours visible. Un QR code fixe est posé à chaque palier d’ascenseur avant, d’escalier central et d’ascenseur arrière, sur chaque pont et chaque garage (30 repères `R-5-AV`, `R-5-ES`, `R-5-AR`…). Il contient l’adresse `/guidance?depart=R-5-AV` : l’appareil photo du téléphone suffit. Sans caméra, on saisit le code imprimé sous le QR code, ou on touche le repère sur le plan 2D.
+- **Rescanner quand on veut** : chaque scan replace « Vous êtes ici » exactement, recalcule le trajet (même depuis le mauvais pont) et affiche le bon pont. Si le repère est déjà sur le trajet : « Vous êtes sur le bon chemin, étape x/y ». Les derniers repères restent sur le téléphone.
+- **Tracé réel** : le trajet est calculé dans le plan du navire (`packages/shared/src/ship-walk.ts`) : grille de marche de 6 cm par pont, construite depuis le modèle 3D (coque, cabines, locaux et leurs portes, cloisons, cages, piliers et rampes des garages). On ne traverse ni mur ni cabine, et on ne change de pont que par les vrais escaliers et ascenseurs (19 cages, 75 paliers). Le plan 2D du guidage dessine ces mêmes murs. Distance = longueur du tracé ; temps = marche à 1,1 m/s + 14 s par étage d’escalier, ou 30 s d’attente + 5 s par étage d’ascenseur. Les repères QR sont posés devant la porte d’un escalier ou d’un ascenseur (hall arrière, central, avant).
+- **Trajet** : étapes pont par pont (« Descendez au garage 3 », « Suivez le couloir… »), bouton « Je suis arrivé au pont… ». « Sans escalier » est coché d’office pour un billet PMR ; les ascenseurs signalés en panne sont évités. Les sorties d’évacuation ne font pas partie du guidage.
+- **Suivi des pas (entre deux scans)** : « Activer le suivi des pas » utilise l’accéléromètre (comptage des pas, houle filtrée) et le gyroscope (virages ; pas de boussole, faussée par la coque en acier). La position avance le long du trajet, avec un halo d’incertitude qui grandit ; au-delà de 30 m ou après des virages inattendus, l’application propose de rescanner. Le changement de pont se confirme par le bouton ou un scan (pas de baromètre dans le navigateur). Les mesures restent sur le téléphone. Réglage de la longueur de pas ; « Simuler la marche » pour une démonstration sur ordinateur.
+- **Place de parking** : 274 places fictives numérotées `garage-file-numéro` (ex. `3-B-12`). Le QR code de la place ouvre `/parking?place=3-B-12` → « Enregistrer ma place ». La place est gardée sur le téléphone d’abord (le garage n’a souvent pas de réseau) puis envoyée au serveur dès que possible ; une place n’est tenue que par un billet par traversée. Les membres d’un groupe voient les places des autres (en violet).
+- **QR codes à imprimer** : `/reperes/imprimer` génère la feuille des repères ou des places d’un garage, avec l’adresse du site en cours.
+- **Sur un vrai téléphone** : la caméra et les capteurs du navigateur exigent HTTPS. Pour la démo, exposez le site web par un tunnel HTTPS (par exemple `npx localtunnel --port 8081` ou `cloudflared tunnel --url http://localhost:8081`) et l’API de même, avec `EXPO_PUBLIC_API_URL` pointant vers l’adresse HTTPS de l’API. Sur iPhone, l’accès aux capteurs se demande en touchant « Activer le suivi des pas ». Le comptage des pas n’a été vérifié qu’avec des mesures simulées : un essai à bord reste à faire.
+
 ### Dossiers de démonstration
 
 Sélecteur discret « Démonstration · changer de dossier » en bas de l’accueil, ou `/?dossier=REF`. « Réinitialiser la démo » remet toutes les données à zéro.
@@ -221,7 +233,7 @@ Sélecteur discret « Démonstration · changer de dossier » en bas de l’accu
 | `DEMO-AMIS-001` / `DEMO-AMIS-002` | billets à inviter dans un groupe |
 | `DEMO-AUTRE-001` | autre traversée (refusé dans un groupe) |
 
-Les horaires, tarifs, capacités et équipements sont fictifs. La géométrie et les itinéraires sont schématiques ; les numéros issus du PDF public de 2022 ne constituent pas un plan actuel validé. La zone chien est explicitement un exemple fictif. La compatibilité Salto reste inconnue. Aucun billet officiel, paiement réel, suivi automatique ou scanner QR n’est fourni.
+Les horaires, tarifs, capacités et équipements sont fictifs. La géométrie et les itinéraires sont schématiques ; les numéros issus du PDF public de 2022 ne constituent pas un plan actuel validé. La zone chien est explicitement un exemple fictif. La compatibilité Salto reste inconnue. Aucun billet officiel ni paiement réel n’est fourni. Les repères QR, les places de parking et le suivi des pas sont des prototypes : positions et numérotation inventées, à remplacer par le plan réel.
 
 ### Préparer les CSV
 

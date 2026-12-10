@@ -33,6 +33,8 @@ export async function getSession(role: Role, groupCode = 'CORSICA'): Promise<Dem
   }
   return sessions.get(key)!;
 }
+/** Refus du serveur (statut HTTP) ; une panne réseau lève une autre erreur. */
+export class ApiError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 export async function api<T>(path: string, role: Role, group: string, init?: RequestInit, retry = true): Promise<T> {
   const session = await getSession(role, group);
   const response = await request(path, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}`, ...init?.headers } });
@@ -41,6 +43,6 @@ export async function api<T>(path: string, role: Role, group: string, init?: Req
     sessions.delete(key); await AsyncStorage.removeItem(key);
     return api(path, role, group, init, false);
   }
-  if (!response.ok) { const data = await response.json(); throw new Error(data.message ?? 'Le service ne répond pas. Réessayez.'); }
+  if (!response.ok) { const data = await response.json().catch(() => ({})) as { message?: string }; throw new ApiError(response.status, data.message ?? 'Le service ne répond pas. Réessayez.'); }
   return response.json() as Promise<T>;
 }

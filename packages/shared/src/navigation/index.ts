@@ -1,4 +1,5 @@
 import { edges, nodes } from '../boat';
+import { shipDecks } from '../ship-layout';
 import type { Route, RouteEdge, RouteNode } from '../models';
 
 export function findRoute(from: string, to: string, options: { stepFree?: boolean; blockedEdges?: string[] } = {}, graph: { nodes: RouteNode[]; edges: RouteEdge[] } = { nodes, edges }): Route | null {
@@ -32,8 +33,17 @@ export function findRoute(from: string, to: string, options: { stepFree?: boolea
     if (!step) return null;
     nodeIds.unshift(step.node); routeEdges.unshift(step.edge); cursor = step.node;
   }
-  const instructions = [`Départ : ${graph.nodes.find(n => n.id === from)?.label}, pont ${graph.nodes.find(n => n.id === from)?.deck}.`];
+  const start = graph.nodes.find(n => n.id === from)!;
+  const instructions = [`Départ : ${start.label}, ${deckLabel(start.deck)}.`];
   for (const edge of routeEdges) if (edge.label) instructions.push(edge.label);
   instructions.push(`Suivez le couloir jusqu’à ${graph.nodes.find(n => n.id === to)?.label.toLowerCase()}.`);
   return { nodeIds, edgeIds: routeEdges.map(e => e.id), cost: distances.get(to)!, instructions };
 }
+
+/** Niveau d'un nœud (2, 3, 3,5, 4…) → nom affiché : « garage 3C », « pont 5 ». */
+export function deckLabel(level: number): string {
+  const deck = shipDecks.find(item => item.level === level);
+  return deck && !deck.cabins && level < 4 ? `garage ${deck.id}` : `pont ${deck?.id ?? level}`;
+}
+/** Niveau → identifiant de pont de l'app ('2', '3', '3C', '4'…). */
+export const deckIdOfLevel = (level: number) => shipDecks.find(item => item.level === level)?.id ?? String(level);

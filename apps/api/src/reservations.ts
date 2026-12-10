@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import {
   cabins, contextSelectionIssue, createSelectionResult, demoSailingById, distributeCabins, groupCodePattern, initialsOf, normalizeGroupCode, maxGroupMembers,
-  neighbourRank, proposeNeighbourCabins, reservationRefPattern, searchOfReservation, crossingPrice,
+  neighbourRank, proposeNeighbourCabins, findParkingSpot, reservationRefPattern, searchOfReservation, crossingPrice,
   type CabinSelectionContext, type GroupMember, type NeighbourProposal, type Passenger, type Reservation, type ReservationVehicle,
   type ReservationView, type SelectionMember, type TravelGroupView,
 } from '@corsica/shared';
@@ -39,13 +39,19 @@ async function cabinsOf(db: Db, refs: string[]) {
   const { rows } = await db.query<{ reservation_ref: string; cabin_id: string; chosen_by_ref: string }>('SELECT reservation_ref, cabin_id, chosen_by_ref FROM reservation_cabins WHERE reservation_ref = ANY($1::text[]) ORDER BY cabin_id', [refs]);
   return rows;
 }
+async function parkingOf(db: Db, refs: string[]) {
+  const { rows } = await db.query<{ reservation_ref: string; spot_id: string; saved_at: Date }>('SELECT reservation_ref, spot_id, saved_at FROM vehicle_parking WHERE reservation_ref = ANY($1::text[])', [refs]);
+  return new Map(rows.map(row => [row.reservation_ref, { spotId: row.spot_id, savedAt: new Date(row.saved_at).toISOString() }]));
+}
 async function groupView(db: Db, group: GroupRow): Promise<TravelGroupView> {
   const { rows } = await db.query<ReservationRow & { joined_at: Date }>('SELECT r.*, m.joined_at FROM travel_group_members m JOIN reservations r ON r.ref = m.reservation_ref WHERE m.group_id = $1 ORDER BY (r.ref = $2) DESC, m.joined_at, r.ref', [group.id, group.captain_ref]);
   const recorded = await cabinsOf(db, rows.map(row => row.ref));
+  const parking = await parkingOf(db, rows.map(row => row.ref));
   const members: GroupMember[] = rows.map(row => ({
     ref: row.ref, holderName: publicName(row.holder_name), initials: initialsOf(row.holder_name), cabinCount: row.cabin_count,
     passengerCount: row.passengers.length, accessible: row.accessible, joinedAt: new Date(row.joined_at).toISOString(),
     captain: row.ref === group.captain_ref, cabinIds: recorded.filter(item => item.reservation_ref === row.ref).map(item => item.cabin_id),
+    vehicleLabel: row.vehicle?.label ?? null, parkingSpotId: parking.get(row.ref)?.spotId ?? null,
   }));
   return { id: group.id, code: group.code, sailingId: group.sailing_id, captainRef: group.captain_ref, createdAt: new Date(group.created_at).toISOString(), members };
 }
@@ -74,6 +80,7 @@ async function reservationView(db: Db, ref: string): Promise<ReservationView | u
     }),
     group, role: group ? group.captainRef === ref ? 'captain' : 'member' : null,
     linked: linkedRow ? { ref: linkedRow.ref, holderName: publicName(linkedRow.holder_name), cabinIds: recorded.filter(item => item.reservation_ref === linkedRow.ref).map(item => item.cabin_id) } : null,
+    parking: row.vehicle ? (await parkingOf(db, [ref])).get(ref) ?? null : null,
   };
 }
 /** Cabines libres sur la traversée, en ajoutant celles que le périmètre peut modifier. */
@@ -82,7 +89,7 @@ async function freeCabins(db: Db, sailingId: string, modifiable: string[]) {
   return rows.map(item => item.id);
 }
 
-export function registerReservations(app: FastifyInstance, pool: Pool, demoMode: boolean, authorize: Authorize, publish: (reason: 'selection' | 'group') => void) {
+export function registerReservations(app: FastifyInstance, pool: Pool, demoMode: boolean, authorize: Authorize, publish: (reason: 'selection' | 'group' | 'parking') => void) {
   const contexts = new Map<string, ContextEntry>();
   const guard = async (request: FastifyRequest, reply: FastifyReply) => {
     if (!demoMode) { reply.code(404).send({ message: 'Dossiers simulés désactivés.' }); return undefined; }
@@ -212,6 +219,39 @@ export function registerReservations(app: FastifyInstance, pool: Pool, demoMode:
     const result = proposeNeighbourCabins(linkedCabins, request.query.count ?? Math.max(1, own.cabin_count), available, cabins);
     reply.header('Cache-Control', 'no-store');
     return { linked: { ref: linked.ref, holderName: publicName(linked.holder_name), cabinIds: linkedCabins }, ...result } satisfies NeighbourProposal;
+  });
+
+  // Place de parking : enregistrée par scan du QR code de la place (une place par billet avec véhicule).
+  app.put<{ Params: { ref: string }; Body: { spotId: string } }>('/reservations/:ref/parking', {
+    schema: { params: { type: 'object', properties: { ref: refParam } }, body: { type: 'object', additionalProperties: false, required: ['spotId'], properties: { spotId: { type: 'string', minLength: 3, maxLength: 20 } } } },
+  }, async (request, reply) => {
+    if (!await guard(request, reply)) return;
+    try {
+      const view = await transaction(async client => {
+        const row = await reservation(client, request.params.ref.toUpperCase(), true);
+        if (!row) throw new HttpIssue(404, 'Billet inconnu.');
+        if (!row.vehicle) throw new HttpIssue(422, 'Ce billet ne comprend pas de véhicule.');
+        const spot = findParkingSpot(request.body.spotId);
+        if (!spot) throw new HttpIssue(400, 'Place inconnue. Le code ressemble à 3-B-12.');
+        const { rows } = await client.query<{ reservation_ref: string }>('SELECT reservation_ref FROM vehicle_parking WHERE sailing_id = $1 AND spot_id = $2', [row.sailing_id, spot.id]);
+        if (rows[0] && rows[0].reservation_ref !== row.ref) throw new HttpIssue(409, `La place ${spot.id} est déjà enregistrée pour un autre véhicule. Vérifiez le code de votre place.`);
+        await client.query('INSERT INTO vehicle_parking(reservation_ref, sailing_id, spot_id, saved_at) VALUES($1,$2,$3,now()) ON CONFLICT (reservation_ref) DO UPDATE SET spot_id = EXCLUDED.spot_id, sailing_id = EXCLUDED.sailing_id, saved_at = now()', [row.ref, row.sailing_id, spot.id]);
+        return reservationView(client, row.ref);
+      });
+      publish('parking');
+      return view;
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === '23505') return reply.code(409).send({ message: 'Cette place vient d’être enregistrée pour un autre véhicule. Vérifiez le code de votre place.' });
+      return fail(reply, error);
+    }
+  });
+  app.delete<{ Params: { ref: string } }>('/reservations/:ref/parking', { schema: { params: { type: 'object', properties: { ref: refParam } } } }, async (request, reply) => {
+    if (!await guard(request, reply)) return;
+    const ref = request.params.ref.toUpperCase();
+    if (!await reservation(pool, ref)) return reply.code(404).send({ message: 'Billet inconnu.' });
+    await pool.query('DELETE FROM vehicle_parking WHERE reservation_ref = $1', [ref]);
+    publish('parking');
+    return reservationView(pool, ref);
   });
 
   app.post<{ Body: { ref: string } }>('/groups', {

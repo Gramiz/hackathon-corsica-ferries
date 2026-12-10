@@ -44,6 +44,6 @@ ts = "// Généré par apps/mobile/scripts/build_svg_decks.py à partir des plan
 ts += "export const svgDecks: Record<string, { outline: [number, number][]; cabins: { id: string; x: number; z: number; w: number; h: number }[] }> = "
 ts += json.dumps(out, separators=(',', ':')) + ";\n"
 ts += "export const svgHull: [number, number][] = " + json.dumps(hull, separators=(',', ':')) + ";\n"
-dest = Path(__file__).resolve().parents[1] / 'src/features/reservation/boat/svg-decks.generated.ts'
+dest = Path(__file__).resolve().parents[3] / 'packages/shared/src/svg-decks.generated.ts'
 dest.write_text(ts, encoding='utf-8')
 print('wrote', dest, len(ts))

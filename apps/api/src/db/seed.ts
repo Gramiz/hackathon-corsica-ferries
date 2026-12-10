@@ -23,6 +23,7 @@ export async function resetDemo(pool: ReturnType<typeof createPool>) {
   try {
     await client.query('BEGIN');
     await client.query('DELETE FROM travel_group_members'); await client.query('DELETE FROM travel_groups');
+    await client.query('DELETE FROM vehicle_parking');
     await client.query('DELETE FROM reservation_cabins'); await client.query('DELETE FROM reservations');
     await insertFixtures(client);
     await client.query('COMMIT');
