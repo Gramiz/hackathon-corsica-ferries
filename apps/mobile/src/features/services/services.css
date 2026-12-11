@@ -40,3 +40,4 @@
 @keyframes sv-open { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
 @media (max-width:520px) { .sv-card { padding:20px 16px; } .sv-footer .cf-btn { align-self:stretch; } .sv-note { text-align:left; } }
 @media (prefers-reduced-motion: reduce) { .sv-info,.sv-done { animation:none; } }
+.sv-error { color:var(--cf-danger); font-size:14px; line-height:1.5; margin:0; }

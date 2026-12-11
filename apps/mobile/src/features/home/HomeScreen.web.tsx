@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { arrivalDayOffset, boardingDayLabel as dayLabel, demoBoardingWindow as boarding, cabins as catalog, describeCabinTypes, firstNameOf, maxGroupMembers, type RecordedCabin, type ReservationView } from '@corsica/shared';
+import { decorativeBoardingCells, arrivalDayOffset, boardingDayLabel as dayLabel, demoBoardingWindow as boarding, cabins as catalog, describeCabinTypes, firstNameOf, maxGroupMembers, type RecordedCabin, type ReservationView } from '@corsica/shared';
 import { Icon } from '../../components/Icon';
 import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
@@ -251,14 +251,7 @@ function DemoSwitcher() {
 /** QR purement décoratif : motif stable dérivé de la référence, sans contenu lisible. */
 function DecorativeQr({ seed }: { seed: string }) {
   const cells = useMemo(() => {
-    let hash = 2166136261; for (const char of seed) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-    const size = 25; const result: [number, number][] = [];
-    const finder = (x: number, y: number) => [[0, 0], [size - 7, 0], [0, size - 7]].some(([fx, fy]) => x >= fx! - 1 && x <= fx! + 7 && y >= fy! - 1 && y <= fy! + 7);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      hash = Math.imul(hash ^ (x * 31 + y), 2246822519) >>> 0;
-      if (!finder(x, y) && hash % 100 < 47) result.push([x, y]);
-    }
-    return result;
+    return decorativeBoardingCells(seed);
   }, [seed]);
   const eye = (x: number, y: number) => <g key={`${x}-${y}`}><rect x={x} y={y} width={7} height={7} fill="#252B6A" /><rect x={x + 1} y={y + 1} width={5} height={5} fill="#FFFFFF" /><rect x={x + 2} y={y + 2} width={3} height={3} fill="#252B6A" /></g>;
   return <svg viewBox="-1 -1 27 27" role="img" aria-label="Code d’embarquement décoratif" className="pass-qr-code">

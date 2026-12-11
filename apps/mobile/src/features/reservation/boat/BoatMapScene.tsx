@@ -5,7 +5,7 @@ import { isLiveryReady } from './livery-textures';
 import { MapCamera,Vessel } from './BoatContents';
 import * as THREE from 'three';
 import { shipDecks } from '@corsica/shared';
-import { anchorView, angleDelta, clamp, deckHeight, nightDeckHeight, maxZoom, minZoom, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
+import { applyBoatGesture, claimsMapGesture, deckHeight, nightDeckHeight, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
 type Props = import('./scene-types').BoatSceneProps;
 function touchSample(event: GestureResponderEvent) {
   // Identifier order remains stable when a second finger lands or leaves.
@@ -34,7 +34,7 @@ export const BoatScene = memo(function BoatScene(props: Props) {
   const selectCabin = useMemo(() => (id: string) => {
     if (!motion.current.moving && Date.now() >= motion.current.blockTapUntil) live.current.onSelect(id);
   }, []);
-  const selectPoi = useMemo(() => (id: string) => live.current.onSelectPoi(id), []);
+  const selectPoi = useMemo(() => (id: string) => { if (!motion.current.moving && Date.now() >= motion.current.blockTapUntil) live.current.onSelectPoi(id); }, []);
   const responder = useMemo(() => {
     function rebase(event: GestureResponderEvent) {
       const sample = touchSample(event);
@@ -47,24 +47,19 @@ export const BoatScene = memo(function BoatScene(props: Props) {
       live.current.onView({ ...motion.current.view });
     }
     return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => g.numberActiveTouches > 1 || (g.x0 > 24 && Math.hypot(g.dx,g.dy) > 6),
+      onMoveShouldSetPanResponderCapture: (_, g) => claimsMapGesture(g),
       onPanResponderGrant: event => {
         // Interrupt a button transition from the camera's actual visible pose.
         Object.assign(motion.current.view, motion.current.display);
         motion.current.moving = true; rebase(event); motion.current.requestFrame?.();
       },
+      onPanResponderStart: rebase,
       onPanResponderMove: event => {
         const sample = touchSample(event); const start = gesture.current;
         if (sample.signature !== start.signature) { rebase(event); return; }
-        const next = motion.current.view;
-        Object.assign(next, start.view);
-        if (sample.distance && start.distance > 10) {
-          next.zoom = clamp(start.view.zoom * sample.distance / start.distance,minZoom,maxZoom);
-          const angle = angleDelta(sample.angle - start.angle);
-          // A small dead zone avoids twisting the ship during a normal pinch.
-          next.yaw = start.view.yaw + Math.sign(angle) * Math.max(0,Math.abs(angle) - .08);
-        }
-        anchorView(next,start.anchor,sample.x - origin.current.x,sample.y - origin.current.y,viewport.current);
+        Object.assign(motion.current.view, applyBoatGesture(start.view, start.anchor, start.distance, {
+          x: sample.x - origin.current.x, y: sample.y - origin.current.y, distance: sample.distance, angle: sample.angle,
+        }, viewport.current, start.angle));
         motion.current.requestFrame?.();
       },
       onPanResponderEnd: event => { if (event.nativeEvent.touches.length) rebase(event); },
@@ -79,7 +74,7 @@ export const BoatScene = memo(function BoatScene(props: Props) {
       <ambientLight intensity={.7} /><directionalLight position={[-10,25,12]} intensity={.9} />
       {/* Snap deck geometry on phones: no half-hidden interiors while a native sheet transitions.
           Camera movement still follows the system Reduce Motion preference above. */}
-      <Vessel deckId={props.deckId} cabins={props.cabins} occupied={props.occupied} selected={props.selected} compatible={props.compatible} onSelect={selectCabin} exploded={props.exploded} dark={props.dark} night={props.night} reduceMotion relatives={props.relatives} highlight={props.highlight} guide={props.guide} onSelectDeck={props.onSelectDeck} selectedPoi={props.selectedPoi} onSelectPoi={selectPoi} labelsRef={labelsRef} motion={motion} />
+      <Vessel deckId={props.deckId} cabins={props.cabins} occupied={props.occupied} selected={props.selected} compatible={props.compatible} onSelect={selectCabin} exploded={props.exploded} dark={props.dark} night={props.night} reduceMotion guideReduceMotion={props.reduceMotion || props.animateGuide === false} relatives={props.relatives} highlight={props.highlight} guide={props.guide} onSelectDeck={props.onSelectDeck} selectedPoi={props.selectedPoi} onSelectPoi={selectPoi} labelsRef={labelsRef} motion={motion} />
       <SceneReady onReady={props.onReady} />
     </Canvas>
   </View>;

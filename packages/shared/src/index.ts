@@ -20,3 +20,5 @@ export * from './svg-decks.generated';
 export * from './wayfinding';
 export * from './pedestrian-tracker';
 export * from './ship-walk';
+export * from './voyage-schedule';
+export * from './onboard-services';

@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import {
-  cabins, contextSelectionIssue, createSelectionResult, demoSailingById, distributeCabins, groupCodePattern, initialsOf, normalizeGroupCode, maxGroupMembers,
+  serviceSelectionIssue, cleanServiceQuantities, type ServiceQuantities, cabins, contextSelectionIssue, createSelectionResult, demoSailingById, distributeCabins, groupCodePattern, initialsOf, normalizeGroupCode, maxGroupMembers,
   neighbourRank, proposeTypedNeighbours, remainingCabinTypes, findParkingSpot, reservationRefPattern, searchOfReservation, crossingPrice,
   type CabinSelectionContext, type CabinType, type GroupMember, type NeighbourProposal, type Passenger, type Reservation, type ReservationVehicle,
   type ReservationView, type SelectionMember, type TravelGroupView,
@@ -13,7 +13,7 @@ import { reservationFixtures } from './fixtures';
 // cabines choisies. Aucun nombre, tarif ou contexte envoyé par le navigateur ne fait foi.
 type Db = Pool | PoolClient;
 type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ role: string; group_id: string } | undefined>;
-interface ReservationRow { ref: string; sailing_id: string; holder_name: string; passengers: Passenger[]; vehicle: ReservationVehicle | null; cabin_count: number; cabin_types: CabinType[]; accessible: boolean; booked_at: Date; linked_ref: string | null; }
+interface ReservationRow { onboard_services: ServiceQuantities | null; ref: string; sailing_id: string; holder_name: string; passengers: Passenger[]; vehicle: ReservationVehicle | null; cabin_count: number; cabin_types: CabinType[]; accessible: boolean; booked_at: Date; linked_ref: string | null; }
 interface GroupRow { id: string; code: string; sailing_id: string; captain_ref: string; created_at: Date; }
 interface ContextEntry { context: CabinSelectionContext; sessionGroup: string; ref: string; scope: string[]; fixed: string[]; members: SelectionMember[]; groupId: string | null; }
 
@@ -72,7 +72,7 @@ async function reservationView(db: Db, ref: string): Promise<ReservationView | u
   const mine = recorded.filter(item => item.reservation_ref === ref);
   const theirs = recorded.filter(item => item.reservation_ref !== ref);
   return {
-    reservation: toReservation(row), sailing,
+    reservation: toReservation(row), sailing, services: row.onboard_services ?? null,
     cabins: mine.map(item => {
       const cabin = byId.get(item.cabin_id)!;
       const beside = [...new Set(theirs.filter(other => neighbourRank(cabin, byId.get(other.cabin_id)!) !== null).map(other => names.get(other.reservation_ref)!))];
@@ -89,7 +89,7 @@ async function freeCabins(db: Db, sailingId: string, modifiable: string[]) {
   return rows.map(item => item.id);
 }
 
-export function registerReservations(app: FastifyInstance, pool: Pool, demoMode: boolean, authorize: Authorize, publish: (reason: 'selection' | 'group' | 'parking') => void) {
+export function registerReservations(app: FastifyInstance, pool: Pool, demoMode: boolean, authorize: Authorize, publish: (reason: 'selection' | 'group' | 'parking' | 'services') => void) {
   const contexts = new Map<string, ContextEntry>();
   const guard = async (request: FastifyRequest, reply: FastifyReply) => {
     if (!demoMode) { reply.code(404).send({ message: 'Dossiers simulés désactivés.' }); return undefined; }
@@ -117,6 +117,27 @@ export function registerReservations(app: FastifyInstance, pool: Pool, demoMode:
     const view = await reservationView(pool, request.params.ref);
     if (!view) return reply.code(404).send({ message: 'Dossier de démonstration inconnu.' });
     reply.header('Cache-Control', 'no-store'); return view;
+  });
+
+  app.put<{ Params: { ref: string }; Body: { quantities: ServiceQuantities; importLocal?: boolean } }>('/reservations/:ref/services', {
+    schema: { params: { type: 'object', properties: { ref: refParam } }, body: { type: 'object', additionalProperties: false, required: ['quantities'], properties: {
+      quantities: { type: 'object', maxProperties: 6, additionalProperties: { type: 'integer', minimum: 0, maximum: 100 } }, importLocal: { type: 'boolean' },
+    } } },
+  }, async (request, reply) => {
+    if (!await guard(request, reply)) return;
+    try {
+      const view = await transaction(async client => {
+        const row = await reservation(client, request.params.ref, true);
+        if (!row) throw new HttpIssue(404, 'Billet inconnu.');
+        // A second browser must never overwrite a selection already migrated.
+        if (request.body.importLocal && row.onboard_services !== null) return reservationView(client, row.ref);
+        const issue = serviceSelectionIssue(request.body.quantities, toReservation(row));
+        if (issue) throw new HttpIssue(400, issue);
+        await client.query('UPDATE reservations SET onboard_services = $2::jsonb WHERE ref = $1', [row.ref, JSON.stringify(cleanServiceQuantities(request.body.quantities))]);
+        return reservationView(client, row.ref);
+      });
+      publish('services'); return view;
+    } catch (error) { return fail(reply, error); }
   });
 
   app.get<{ Params: { ref: string } }>('/selection/contexts/:ref', { schema: { params: { type: 'object', properties: { ref: refParam } } } }, async (request, reply) => {

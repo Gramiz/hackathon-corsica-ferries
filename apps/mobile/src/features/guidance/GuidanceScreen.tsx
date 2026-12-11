@@ -1,17 +1,20 @@
-import React, { Component, Suspense, lazy, useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import React, { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, Image, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { cabins, pointAlong, shipDecks } from '@corsica/shared';
 import { useNativeMap } from '../../lib/native-map-context';
+import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
 import { Icon } from '../../components/Icon';
-import { DeckButton } from '../../components/DeckButton';
+import { DeckPicker } from '../../components/DeckPicker';
 import { RoundButton } from '../reservation/components';
 import { initialBoatView, maxZoom, minZoom, type BoatView } from '../reservation/boat/boat-view';
 import type { GuideOverlayData } from '../reservation/boat/GuideOverlay';
 import { NativeDeckPlan } from './NativeDeckPlan';
-import { NavigationPanel, openMapOptions } from './NavigationPanel';
+import { openMapOptions } from './NavigationPanel';
+import { VoyageProgram } from './VoyageProgram';
+import { WeatherButton } from '../weather/NativeWeather';
 
 const Scene = lazy(() => import('../reservation/BoatScene').then(module => ({ default: module.BoatScene })));
 const compatible = cabins.map(cabin => cabin.id);
@@ -26,9 +29,15 @@ class SceneBoundary extends Component<{ children: React.ReactNode; onError: () =
 
 export default function GuidanceScreen() {
   const map = useNativeMap(); const c = useColors(); const inset = useSafeAreaInsets();
-  const dark = useColorScheme() === 'dark'; const { height } = useWindowDimensions();
+  const dark = useColorScheme() === 'dark';
+  const { height } = useWindowDimensions();
+  const [decksOpen, setDecksOpen] = useState(false);
+  const [programOpen, setProgramOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => { const subscription = AppState.addEventListener('change', state => setAppActive(state === 'active')); return () => subscription.remove(); }, []);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => { setFocused(false); setDecksOpen(false); setProgramOpen(false); }; }, []));
   const [view, setView] = useState<BoatView>(initialView);
-  const [panelHeight, setPanelHeight] = useState(0);
   const level = shipDecks.find(deck => deck.id === map.deck)!.level;
   const guide = useMemo<GuideOverlayData>(() => ({
     route: map.route?.steps.filter(step => step.level === level).flatMap(step => step.points) ?? [],
@@ -36,18 +45,16 @@ export default function GuidanceScreen() {
       : map.from?.level === level ? { x: map.from.x, y: map.from.y, radius: 2 } : null,
     target: map.end?.level === level ? { x: map.end.x, y: map.end.y } : null,
   }), [map.route, map.current, map.tracker.metres, map.from, map.end, level]);
+  const { view: trip } = useTrip();
+  const myCabins = useMemo(() => trip?.cabins.map(cabin => cabin.id) ?? [], [trip?.cabins]);
   const selected = useMemo(() => map.target?.kind === 'cabin' ? [map.target.id] : [], [map.target]);
   const bottom = Math.max(inset.bottom, 12) + 60;
-  const panelVisible = map.navigation !== 'hidden';
-  // No permanent header or phantom navigation space in the camera framing.
-  const frameBottom = bottom + 76 + (panelVisible ? panelHeight + 12 : 0);
-  const padding = { top: inset.top + 64, bottom: frameBottom, fitBottom: frameBottom };
+  const frameBottom = bottom + 76;
+  const padding = { top: inset.top + (trip ? 124 : 64), bottom: frameBottom, fitBottom: frameBottom };
   useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (map.navigation === 'hidden') return false;
-      map.setNavigation(map.navigation === 'expanded' ? 'compact' : 'hidden'); return true;
-    });
-    return () => subscription.remove();
+    if (map.navigation === 'hidden') return;
+    map.setNavigation('hidden');
+    openMapOptions('navigation');
   }, [map.navigation, map.setNavigation]));
   return <View style={[styles.page, { backgroundColor: c.background }]}>
     {map.sceneStatus !== 'failed' && <View style={[StyleSheet.absoluteFill, { opacity: map.display === '3d' ? 1 : 0 }]} pointerEvents={map.display === '3d' ? 'auto' : 'none'} accessibilityElementsHidden={map.display !== '3d'}>
@@ -55,36 +62,49 @@ export default function GuidanceScreen() {
         <Scene deckId={map.deck} cabins={cabins} occupied={empty} selected={selected} compatible={compatible} view={view} onView={setView}
           onSelect={id => map.chooseTarget({ kind: 'cabin', id })} onSelectPoi={id => openMapOptions('place', id)} onSelectDeck={map.setDeck}
           dark={dark} night exploded={false} selectedPoi={map.target?.kind === 'poi' ? map.target.id : null} guide={guide}
-          padding={padding} reduceMotion={map.reduceMotion} onReady={map.readyScene} />
+          padding={padding} reduceMotion={map.reduceMotion} animateGuide={focused && appActive && map.display === '3d'} onReady={map.readyScene} />
       </Suspense></SceneBoundary>
     </View>}
-    {map.display === '2d' && <NativeDeckPlan deck={map.deck} guide={guide} top={padding.top} bottom={padding.bottom} onPoi={id => openMapOptions('place', id)} />}
+    {map.display === '2d' && <NativeDeckPlan deck={map.deck} guide={guide} top={padding.top} bottom={padding.bottom} onPoi={id => openMapOptions('place', id)} onCabin={id => map.chooseTarget({ kind: 'cabin', id })} myCabins={myCabins} targetCabin={map.target?.kind === 'cabin' ? map.target.id : null} />}
     <View pointerEvents="box-none" style={[styles.top, { top: inset.top + 8 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={map.display === '3d' ? 'Afficher le plan 2D' : 'Afficher la vue 3D'} accessibilityState={{ disabled: map.sceneStatus === 'failed' }} disabled={map.sceneStatus === 'failed'} onPress={() => map.setDisplay(map.display === '3d' ? '2d' : '3d')} style={({ pressed }) => [styles.mode, { backgroundColor: c.surface, opacity: pressed ? .65 : 1 }]}>
         <Text style={{ color: c.ink, fontSize: 17, fontWeight: '600' }}>{map.sceneStatus === 'failed' ? 'Plan 2D · 3D indisponible' : map.display === '3d' ? 'Plan 2D' : 'Vue 3D'}</Text>
       </Pressable>
+      <View style={[styles.brand, { backgroundColor: c.accent }]}><Image source={require('../../../public/images/logo-corsica-ferries-detoure.png')} accessibilityLabel="Corsica Ferries" resizeMode="contain" style={{ width: '100%', height: 34 }} /></View>
       {map.display === '3d' && map.sceneStatus === 'ready' && <RoundButton icon="reset" label="Recentrer le bateau" onPress={() => setView(initialView)} />}
     </View>
     {map.display === '3d' && map.sceneStatus === 'ready' && <View style={[styles.zoom, { top: inset.top + 72 }]}>
       <RoundButton icon="plus" label="Zoomer" disabled={view.zoom >= maxZoom} onPress={() => setView(v => ({ ...v, zoom: Math.min(maxZoom, v.zoom * 1.3) }))} />
       <RoundButton icon="minus" label="Dézoomer" disabled={view.zoom <= minZoom} onPress={() => setView(v => ({ ...v, zoom: Math.max(minZoom, v.zoom / 1.3) }))} />
     </View>}
-    {panelVisible && <NavigationPanel key={map.navigation} bottom={bottom + 72} maxHeight={height * .48} onLayout={event => {
-      const measured = event.nativeEvent.layout.height; setPanelHeight(previous => Math.abs(previous - measured) < 1 ? previous : measured);
-    }} />}
+    {(decksOpen || programOpen) && <Pressable accessibilityRole="button" accessibilityLabel="Fermer la liste" onPress={() => { setDecksOpen(false); setProgramOpen(false); }} style={[StyleSheet.absoluteFill, styles.veil]} />}
+    {trip && <View pointerEvents="box-none" style={[styles.program, { top: inset.top + 64 }]}>
+      <VoyageProgram view={trip} open={programOpen} onOpenChange={open => { setProgramOpen(open); setDecksOpen(false); }} maxListHeight={height - inset.top - bottom - 150} />
+      {!programOpen && !decksOpen && <WeatherButton sailing={trip.sailing} onPress={() => openMapOptions('weather')} />}
+    </View>}
     <View pointerEvents="box-none" style={[styles.bottom, { bottom }]}>
-      <DeckButton deck={map.deck} onPress={() => openMapOptions('decks')} />
-      <Pressable accessibilityRole="button" accessibilityLabel={panelVisible ? 'Masquer la navigation' : 'Ouvrir la navigation'} accessibilityHint="Scanner un repère ou choisir votre position et une destination" accessibilityState={{ expanded: panelVisible }} onPress={() => map.setNavigation(panelVisible ? 'hidden' : 'expanded')} style={({ pressed }) => [styles.gps, { backgroundColor: c.accent, opacity: pressed ? .65 : 1 }]}>
+      <DeckPicker deck={map.deck} open={decksOpen} onOpenChange={open => { setDecksOpen(open); setProgramOpen(false); }} onChange={map.setDeck} maxListHeight={height - inset.top - bottom - 190} />
+      <View pointerEvents="box-none" style={styles.actions}>
+      {map.route && <Pressable accessibilityRole="button" accessibilityLabel="Scanner un QR code pour recaler ma position" onPress={() => router.push({ pathname: '/map-options', params: { mode: 'scan', returnTo: 'map' } })} style={({ pressed }) => [styles.gps, { backgroundColor: c.surface, opacity: pressed ? .65 : 1 }]}>
+        <Icon name="qr" color={c.primary} size={28} />
+      </Pressable>}
+      <Pressable accessibilityRole="button" accessibilityLabel="Ouvrir la navigation" accessibilityHint="Scanner un repère ou choisir votre position et une destination" onPress={() => openMapOptions('navigation')} style={({ pressed }) => [styles.gps, { backgroundColor: c.accent, opacity: pressed ? .65 : 1 }]}>
         <Icon name="compass" color={c.onAccent} size={28} />
       </Pressable>
+      </View>
     </View>
   </View>;
 }
 const styles = StyleSheet.create({
   page: { flex: 1 }, center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, zIndex: 5 },
+  brand: { flex: 1, maxWidth: 170, minWidth: 64, minHeight: 48, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 12 },
   mode: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 12, justifyContent: 'center', flexShrink: 1 },
   zoom: { position: 'absolute', right: 16, gap: 8, zIndex: 5 },
-  bottom: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, zIndex: 10 },
+  veil: { zIndex: 9 },
+  // À gauche des boutons de zoom ; déplié, il passe au-dessus de tout.
+  program: { position: 'absolute', left: 16, right: 76, zIndex: 11, gap: 10, alignItems: 'flex-start' },
+  bottom: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, zIndex: 10 },
+  actions: { alignItems: 'center', gap: 12 },
   gps: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });
