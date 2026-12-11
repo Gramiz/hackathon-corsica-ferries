@@ -201,3 +201,39 @@ function guideSteps(walk: WalkRoute, end: GuideEndpoint): GuideRoute {
 }
 /** Longueur totale à pied (m). */
 export const routeMetres = (steps: RouteStep[]) => steps.reduce((sum, step) => sum + step.metres, 0);
+
+// ——— QR codes le long d'un trajet ———
+
+/** Repère QR rencontré sur le trajet : étape où il se trouve et distance depuis le début de l'étape (m). */
+export interface RouteQr { anchor: Anchor; step: number; metres: number }
+/**
+ * Repères QR (paliers d'escalier et d'ascenseur) devant lesquels passe le trajet, dans l'ordre de
+ * la marche. Un repère est retenu s'il est à moins de `maxMetres` du tracé ; chacun n'apparaît qu'une fois.
+ */
+export function routeQrCodes(steps: RouteStep[], maxMetres = 4): RouteQr[] {
+  const found: RouteQr[] = []; const seen = new Set<string>();
+  steps.forEach((step, index) => {
+    const nearby = anchors.filter(anchor => anchor.level === step.level && !seen.has(anchor.id)).flatMap(anchor => {
+      let best = { distance: Infinity, along: 0 }; let along = 0;
+      for (let i = 1; i < step.points.length; i++) {
+        const a = step.points[i - 1]!; const b = step.points[i]!; const dx = b.x - a.x; const dy = b.y - a.y; const length = Math.hypot(dx, dy);
+        const t = length ? Math.max(0, Math.min(1, ((anchor.x - a.x) * dx + (anchor.y - a.y) * dy) / (length * length))) : 0;
+        const distance = Math.hypot(a.x + dx * t - anchor.x, a.y + dy * t - anchor.y);
+        if (distance < best.distance) best = { distance, along: along + length * t };
+        along += length;
+      }
+      return best.distance * metresPerPlanUnit <= maxMetres ? [{ anchor, step: index, metres: Math.min(step.metres, best.along * metresPerPlanUnit) }] : [];
+    }).sort((a, b) => a.metres - b.metres);
+    for (const qr of nearby) { seen.add(qr.anchor.id); found.push(qr); }
+  });
+  return found;
+}
+/** QR laissé derrière le passager (étape en cours, `metres` parcourus) : il ne compte plus. */
+export const qrBehind = (qr: RouteQr, step: number, metres: number) => qr.step < step || (qr.step === step && qr.metres < metres - 0.5);
+/**
+ * Prochain QR à scanner : le premier ni scanné ni laissé derrière. Le QR sur lequel se trouve le
+ * passager (palier d'arrivée, pied de l'escalier) reste à scanner tant qu'il ne l'a pas été.
+ */
+export function nextRouteQr(qrs: RouteQr[], step: number, metres: number, scanned: ReadonlySet<string> = new Set()): RouteQr | null {
+  return qrs.find(qr => !scanned.has(qr.anchor.id) && !qrBehind(qr, step, metres)) ?? null;
+}

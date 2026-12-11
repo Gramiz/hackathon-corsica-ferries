@@ -87,6 +87,21 @@ export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, f
           <path d={routePath} className="gd-route" />
           <path d={routePath} className="gd-route-flow" />
         </>}
+        {guide.qrs?.map(qr => {
+          const next = qr.state === 'next'; const size = next ? 13 : 7;
+          const scan = next && guide.onScanQr ? () => guide.onScanQr!(qr.id) : undefined;
+          return <g key={qr.id} className={`gd-qr gd-qr--${qr.state}`} transform={`translate(${qr.x} ${qr.y})`} onClick={scan}
+            role={scan ? 'button' : undefined} tabIndex={scan ? 0 : undefined} aria-label={scan ? 'Prochain QR code : simuler son scan' : undefined}
+            onKeyDown={scan ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); scan(); } } : undefined}>
+            <g transform={upright(0, 0)}>
+              {next && <circle r={size * .95} className="gd-qr-glow" />}
+              <rect x={-size / 2 - 1} y={-size / 2 - 1} width={size + 2} height={size + 2} rx={2} className="gd-qr-frame" />
+              <rect x={-size / 2} y={-size / 2} width={size} height={size} rx={1.4} className="gd-qr-card" />
+              <path d={qrPath(size * .78)} className="gd-qr-ink" />
+              {next && <g className="gd-qr-tag"><rect x={-17} y={size / 2 + 2.5} width={34} height={7} rx={3.5} /><text y={size / 2 + 7.6}>Prochain QR</text></g>}
+            </g>
+          </g>;
+        })}
         {guide.target && <g className="gd-target" transform={`translate(${guide.target.x} ${guide.target.y})`} {...(!guide.here ? { 'data-focus': true } : {})}>
           <g transform={upright(0, 0)}><path d="M 0 0 C -6 -8 -7 -11 -7 -14 A 7 7 0 1 1 7 -14 C 7 -11 6 -8 0 0 Z" /><circle cy={-14} r={2.6} className="gd-target-dot" /></g>
         </g>}
@@ -102,4 +117,13 @@ export function GuidePlan2D({ deck, level, guide, targetCabin, vertical, zoom, f
 function tagPath(w: number) {
   const h = 7.4; const r = h / 2; const bottom = -5; const top = bottom - h;
   return `M ${-w / 2 + r} ${top} H ${w / 2 - r} A ${r} ${r} 0 0 1 ${w / 2 - r} ${bottom} H 1.8 L 0 ${bottom + 2} L -1.8 ${bottom} H ${-w / 2 + r} A ${r} ${r} 0 0 1 ${-w / 2 + r} ${top} Z`;
+}
+
+/** Motif stylisé de QR code (trois carrés de repérage et quelques modules), de côté s, centré. */
+function qrPath(s: number) {
+  const m = s / 9; const o = -s / 2;
+  const finder = (x: number, y: number) => `M ${o + x * m} ${o + y * m} h ${3 * m} v ${3 * m} h ${-3 * m} Z M ${o + (x + 1) * m} ${o + (y + 1) * m} v ${m} h ${m} v ${-m} Z`;
+  const dots = [[4, 0], [4, 2], [5, 1], [0, 4], [2, 4], [4, 4], [5, 5], [7, 4], [8, 5], [4, 6], [6, 7], [8, 8], [5, 8], [7, 6], [1, 5]]
+    .map(([x, y]) => `M ${o + x! * m} ${o + y! * m} h ${m} v ${m} h ${-m} Z`).join(' ');
+  return `${finder(0, 0)} ${finder(6, 0)} ${finder(0, 6)} ${dots}`;
 }
