@@ -18,6 +18,10 @@ credentials.json
 *.p8
 *.p12
 *.pfx
+*.pem
+*.cer
+*.certSigningRequest
+*.pkpass
 *.mobileprovision
 *.provisionprofile
 

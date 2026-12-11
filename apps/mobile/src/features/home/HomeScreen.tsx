@@ -9,6 +9,7 @@ import { useReservation } from '../../lib/reservation-context';
 import { useNativeMap } from '../../lib/native-map-context';
 import { useColors } from '../../theme';
 import { BoardingPass } from './BoardingPass';
+import { WalletButton } from './WalletButton';
 
 export default function HomeScreen() {
   const c = useColors(); const trip = useTrip(); const map = useNativeMap();
@@ -23,6 +24,7 @@ export default function HomeScreen() {
     {trip.recorded && <Body style={{ color: c.success }}>Vos cabines ont été enregistrées.</Body>}
     {(trip.error || trip.cached) && <Surface><Body muted>Dernier billet enregistré sur ce téléphone. Tirez vers le bas pour actualiser.</Body></Surface>}
     <BoardingPass view={view} />
+    <WalletButton reference={reservation.ref} />
     <Section title={reservation.cabinCount > 1 ? 'Mes cabines' : 'Ma cabine'}>
       {reservation.cabinTypes?.length > 0 && <Body>{describeCabinTypes(reservation.cabinTypes)}</Body>}
       {cabins.length > 0 ? <Surface style={{ gap: 0 }}>{cabins.map((cabin, index) => <Pressable key={cabin.id} accessibilityRole="button" accessibilityLabel={`Rejoindre la cabine ${cabin.id}, pont ${cabin.deck}`} onPress={() => { map.chooseTarget({ kind: 'cabin', id: cabin.id }); router.navigate('/'); }} style={({ pressed }) => ({ minHeight: 72, paddingVertical: 12, borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: c.line, flexDirection: 'row', gap: 12, alignItems: 'center', opacity: pressed ? .65 : 1 })}>
@@ -31,6 +33,10 @@ export default function HomeScreen() {
       {/* Une fois les cabines choisies, le titulaire n'a plus de bouton de modification. */}
       {!!reservation.cabinCount && (!cabins.length || role === 'member') && <Action title={cabins.length ? 'Voir mes cabines' : role === 'member' ? 'Voir le plan des cabines' : 'Choisir mes cabines'} secondary busy={busy} onPress={() => void run(async () => { openSelection(await trip.loadSelection()); router.push('/cabins'); })} />}
     </Section>
+    {!!reservation.vehicle && <Section title="Ma voiture">
+      <Body muted>{trip.parking ? `Place ${trip.parking.spotId}${trip.parking.pending ? ' · en attente de réseau' : ''}` : 'Scannez le QR code de votre place en quittant le garage.'}</Body>
+      <Action title={trip.parking ? 'Retrouver ma voiture' : 'Enregistrer ma place'} secondary onPress={() => router.push('/parking')} />
+    </Section>}
     {!!issue && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 17 }}>{issue}</Text>}
     <Body muted>Données de démonstration. La carte d’embarquement officielle est fournie par votre transporteur.</Body>
   </Page>;

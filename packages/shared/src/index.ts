@@ -22,3 +22,4 @@ export * from './pedestrian-tracker';
 export * from './ship-walk';
 export * from './voyage-schedule';
 export * from './onboard-services';
+export * from './wallet-pass';

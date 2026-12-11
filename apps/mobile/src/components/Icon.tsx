@@ -15,7 +15,7 @@ const icons = {
   reset: ['arrow.counterclockwise', 'refresh-outline'], filter: ['slider.horizontal.3', 'options-outline'],
   window: ['sun.max', 'sunny-outline'], info: ['info.circle', 'information-circle-outline'],
   clock: ['clock', 'time-outline'], pin: ['mappin', 'location-outline'], shield: ['checkmark.shield', 'shield-checkmark-outline'],
-  mail: ['envelope', 'mail-outline'], lock: ['lock', 'lock-closed-outline'], ticket: ['ticket', 'ticket-outline'],
+  mail: ['envelope', 'mail-outline'], wallet: ['wallet.pass', 'wallet-outline'], lock: ['lock', 'lock-closed-outline'], ticket: ['ticket', 'ticket-outline'],
   pets: ['pawprint', 'paw-outline'], qr: ['qrcode.viewfinder', 'qr-code-outline'], home: ['house', 'home-outline'], key: ['key', 'key-outline'],
   food: ['fork.knife', 'restaurant-outline'], wifi: ['wifi', 'wifi-outline'], sun: ['sun.max', 'sunny-outline'], moon: ['moon.stars', 'moon-outline'], cloudMoon: ['cloud.moon', 'cloudy-night-outline'], cloudSun: ['cloud.sun', 'partly-sunny-outline'], cloud: ['cloud', 'cloudy-outline'], rain: ['cloud.rain', 'rainy-outline'], storm: ['cloud.bolt', 'thunderstorm-outline'], snow: ['snowflake', 'snow-outline'], water: ['drop', 'water-outline'], thermometer: ['thermometer', 'thermometer-outline'], wind: ['wind', 'flag-outline'], waves: ['water.waves', 'boat-outline'], lounge: ['cup.and.saucer', 'cafe-outline'],
   exit: ['rectangle.portrait.and.arrow.right', 'exit-outline'], compass: ['location.north', 'compass-outline'], play: ['play.fill', 'play'], pause: ['pause.fill', 'pause'],

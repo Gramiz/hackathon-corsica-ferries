@@ -3,6 +3,7 @@ import websocket from '@fastify/websocket';
 import cors from '@fastify/cors';
 import { registerVessels } from './vessels';
 import { registerReservations } from './reservations';
+import { registerWallet, type WalletConfig } from './wallet';
 import { resetDemo } from './db/seed';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
@@ -12,7 +13,7 @@ import { cabins, type BoatState, type ChangeEvent, type DemoSession, type Role }
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 type Session = { role: Role; group_id: string };
 const sailingFor = (request: { headers: Record<string, unknown> }) => typeof request.headers['x-sailing-id'] === 'string' ? request.headers['x-sailing-id'] as string : 'legacy';
-export async function buildApp(pool: Pool, options: { demoMode: boolean; logger?: boolean }) {
+export async function buildApp(pool: Pool, options: { demoMode: boolean; logger?: boolean; wallet?: WalletConfig; walletLinkTtlMs?: number }) {
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 16_384 });
   const allowedOrigins=(process.env.CORS_ORIGINS ?? 'http://localhost:8081,http://127.0.0.1:8081').split(',').map(origin => origin.trim()).filter(Boolean);
   await app.register(cors,{ origin: allowedOrigins,methods: ['GET','POST','PUT','DELETE','OPTIONS'],allowedHeaders: ['Content-Type','Authorization','x-sailing-id'] });
@@ -66,6 +67,7 @@ export async function buildApp(pool: Pool, options: { demoMode: boolean; logger?
   });
   registerReservations(app, pool, options.demoMode, authorize, publish);
   registerVessels(app, pool, authorize);
+  registerWallet(app, pool, options.demoMode, authorize, options.wallet, options.walletLinkTtlMs);
   // Session envoyée dans le premier message, jamais dans l’URL ni les logs d’accès.
   app.get('/events', { websocket: true }, (socket) => {
     let authenticated = false;

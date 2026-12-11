@@ -34,6 +34,8 @@ type TripValue = {
   /** Place de parking : celle du serveur, ou celle gardée sur le téléphone en attendant le réseau. */
   parking: (VehicleParking & { pending: boolean }) | null;
   saveParking: (spotId: string) => Promise<ParkingResult>;
+  /** Place gardée hors ligne puis refusée par le serveur au renvoi. */
+  parkingIssue: string;
   clearParking: () => Promise<void>;
   /** Fin de session (après « S'enregistrer ») : le dossier n'est plus chargé ni mémorisé. */
   endSession: () => void;
@@ -56,7 +58,11 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
   const [cached, setCached] = useState(false);
   const [recorded, setRecorded] = useState(false);
   const [demoReservations, setDemoReservations] = useState<{ ref: string; label: string }[]>([]);
-  const [localParking, setLocalParking] = useState<(VehicleParking & { pending: boolean }) | null>(null);
+  // La place porte le dossier auquel elle appartient : elle ne part jamais sur un autre billet.
+  const [storedParking, setLocalParking] = useState<(VehicleParking & { pending: boolean; ref: string }) | null>(null);
+  const localParking = storedParking?.ref === ref ? storedParking : null;
+  const [parkingIssue, setParkingIssue] = useState('');
+  const sending = useRef('');
   const generation = useRef(0);
   const freshRef = useRef<string | null>(null);
   useEffect(() => {
@@ -105,32 +111,46 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
   }, []);
   // Place gardée sur le téléphone : relue au changement de dossier, renvoyée au serveur si elle attend.
   useEffect(() => {
-    setLocalParking(null);
-    void AsyncStorage.getItem(parkingKey(ref)).then(stored => { if (stored) setLocalParking(JSON.parse(stored)); }).catch(() => undefined);
+    let active = true;
+    setLocalParking(null); setParkingIssue('');
+    void AsyncStorage.getItem(parkingKey(ref)).then(stored => { if (active && stored) setLocalParking({ ...JSON.parse(stored), ref }); }).catch(() => undefined);
+    return () => { active = false; };
   }, [ref]);
   const storeParking = useCallback((value: (VehicleParking & { pending: boolean }) | null) => {
-    setLocalParking(value);
+    setLocalParking(value ? { ...value, ref } : null);
     void (value ? AsyncStorage.setItem(parkingKey(ref), JSON.stringify(value)) : AsyncStorage.removeItem(parkingKey(ref))).catch(() => undefined);
   }, [ref]);
+  // Réponse du serveur : le billet gardé sur le téléphone doit suivre, sinon la place disparaît au redémarrage hors ligne.
+  const applyParkingView = useCallback((next: ReservationView) => {
+    setView(current => current?.reservation.ref === ref ? next : current);
+    if (Platform.OS !== 'web') void AsyncStorage.setItem(`corsica:billet:${ref}`, JSON.stringify(next)).catch(() => undefined);
+  }, [ref]);
   const pushParking = useCallback(async (spotId: string): Promise<ParkingResult> => {
+    sending.current = `${ref}:${spotId}`;
     try {
       const next = await api<ReservationView>(`/reservations/${encodeURIComponent(ref)}/parking`, 'passenger', 'CORSICA', { method: 'PUT', body: JSON.stringify({ spotId }) });
-      setView(next); storeParking(next.parking ? { ...next.parking, pending: false } : null);
+      applyParkingView(next); storeParking(next.parking ? { ...next.parking, pending: false } : null);
       return { status: 'saved' };
     } catch (issue) {
-      if (issue instanceof ApiError) return { status: 'refused', message: issue.message };
+      // Une panne du serveur n'est pas un refus : la place reste en attente.
+      if (issue instanceof ApiError && issue.status < 500) return { status: 'refused', message: issue.message };
       return { status: 'offline' };
-    }
-  }, [ref, storeParking]);
+    } finally { sending.current = ''; }
+  }, [ref, storeParking, applyParkingView]);
   useEffect(() => {
     if (!localParking?.pending) return;
-    const retry = () => { void pushParking(localParking.spotId); };
+    const retry = () => {
+      if (sending.current === `${ref}:${localParking.spotId}`) return;
+      void pushParking(localParking.spotId).then(result => {
+        if (result.status === 'refused') { storeParking(null); setParkingIssue(result.message); }
+      });
+    };
     retry();
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    window.addEventListener('online', retry);
+    // Pas d'événement « réseau revenu » sur téléphone : on réessaie à intervalle et au retour dans l'app.
     const timer = setInterval(retry, 30_000);
-    return () => { window.removeEventListener('online', retry); clearInterval(timer); };
-  }, [localParking?.pending, localParking?.spotId, pushParking]);
+    const subscription = AppState.addEventListener('change', status => { if (status === 'active') retry(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [localParking?.pending, localParking?.spotId, pushParking, storeParking, ref]);
   const send = useCallback(async <T,>(path: string, body: object) => {
     const result = await api<T>(path, 'passenger', 'CORSICA', { method: 'POST', body: JSON.stringify(body) });
     await refresh(); return result;
@@ -152,18 +172,21 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     leaveGroup: async () => { if (view?.group) await send(`/groups/${view.group.id}/leave`, { ref }); },
     demoReservations,
     resetDemo: async () => { setRecorded(false); storeParking(null); await send('/demo/reset', {}); },
-    parking: localParking?.pending ? localParking : view?.parking ? { ...view.parking, pending: false } : null,
+    parking: localParking?.pending ? localParking : view ? view.parking ? { ...view.parking, pending: false } : null : localParking,
+    parkingIssue,
     saveParking: async spotId => {
       const previous = localParking;
+      setParkingIssue('');
+      sending.current = `${ref}:${spotId}`;
       storeParking({ spotId, savedAt: new Date().toISOString(), pending: true });
       const result = await pushParking(spotId);
       if (result.status === 'refused') storeParking(previous?.pending ? null : previous);
       return result;
     },
     clearParking: async () => {
-      storeParking(null);
-      const next = await api<ReservationView>(`/reservations/${encodeURIComponent(ref)}/parking`, 'passenger', 'CORSICA', { method: 'DELETE' });
-      setView(next);
+      // Place jamais envoyée : rien à effacer côté serveur. Sinon le serveur d'abord, pour qu'elle ne réapparaisse pas.
+      if (!localParking?.pending || view?.parking) applyParkingView(await api<ReservationView>(`/reservations/${encodeURIComponent(ref)}/parking`, 'passenger', 'CORSICA', { method: 'DELETE' }));
+      storeParking(null); setParkingIssue('');
     },
     endSession: () => {
       generation.current++;

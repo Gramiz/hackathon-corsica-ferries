@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View, useColorScheme, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { cabins, deckLayout, garageDecks, poiColor, shipPois, type Rect as PlanRect, type ShipDeckId } from '@corsica/shared';
-import { useColors } from '../../theme';
 import type { GuideOverlayData } from '../reservation/boat/GuideOverlay';
 import { claimsMapGesture } from '../reservation/boat/boat-view';
 import { RoundButton } from '../reservation/components';
@@ -56,7 +55,7 @@ function touchSample(event: GestureResponderEvent) {
 
 /** Plan 2D du pont : un doigt le déplace, deux doigts zooment, un toucher ouvre un lieu ou une cabine. */
 export function NativeDeckPlan({ deck, guide, onPoi, onCabin, myCabins, targetCabin, top, bottom }: Props) {
-  const colors = useColors(); const theme = themes[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const theme = themes[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const { width, height } = useWindowDimensions();
   const layout = useMemo(() => deckLayout(deck), [deck]);
   const bounds = useMemo<PlanBounds>(() => {
@@ -125,8 +124,8 @@ export function NativeDeckPlan({ deck, guide, onPoi, onCabin, myCabins, targetCa
       if (taken.some(other => other.id !== poi.id && area.x0 < other.x1 && area.x1 > other.x0 && area.y0 < other.y1 && area.y1 > other.y0)) continue;
       taken.push(area); named.add(poi.id);
     }
-    const label = (key: string, x: number, y: number, text: string, size: number, color: string, weight: '600' | '800' = '600') => <G key={key} pointerEvents="none">
-      <SvgText x={x} y={y} fontSize={pt(size)} fontWeight={weight} textAnchor="middle" fill={theme.halo} stroke={theme.halo} strokeWidth={pt(3)}>{text}</SvgText>
+    const label = (key: string, x: number, y: number, text: string, size: number, color: string, weight: '600' | '800' = '600', halo = theme.halo) => <G key={key} pointerEvents="none">
+      <SvgText x={x} y={y} fontSize={pt(size)} fontWeight={weight} textAnchor="middle" fill={halo} stroke={halo} strokeWidth={pt(3)}>{text}</SvgText>
       <SvgText x={x} y={y} fontSize={pt(size)} fontWeight={weight} textAnchor="middle" fill={color}>{text}</SvgText>
     </G>;
     return <>
@@ -180,8 +179,8 @@ export function NativeDeckPlan({ deck, guide, onPoi, onCabin, myCabins, targetCa
           {named.has(poi.id) && label(`name-${poi.id}`, x, y + radius + pt(11), poi.shortLabel, 11, theme.text, '800')}
         </G>;
       })}
-      {label('bow', (bounds.x0 + bounds.x1) / 2, bounds.y0 + 14, 'AVANT', 11, theme.text, '800')}
-      {label('stern', (bounds.x0 + bounds.x1) / 2, bounds.y1 - 6, 'ARRIÈRE', 11, theme.text, '800')}
+      {label('bow', (bounds.x0 + bounds.x1) / 2, bounds.y0 + 14, 'AVANT', 11, '#FFFFFF', '800', '#1F2560')}
+      {label('stern', (bounds.x0 + bounds.x1) / 2, bounds.y1 - 6, 'ARRIÈRE', 11, '#FFFFFF', '800', '#252B6A')}
       {guide.target && <G transform={`translate(${guide.target.y} ${1000 - guide.target.x}) scale(${pt(1.5)})`} pointerEvents="none">
         <Path d="M 0 0 C -6 -8 -7 -11 -7 -14 A 7 7 0 1 1 7 -14 C 7 -11 6 -8 0 0 Z" fill="#FFED00" stroke="#252B6A" strokeWidth={1.4} />
         <Circle cy={-14} r={2.6} fill="#252B6A" />
@@ -194,7 +193,7 @@ export function NativeDeckPlan({ deck, guide, onPoi, onCabin, myCabins, targetCa
   }, [layout, deck, detail, theme, guide, myCabins, targetCabin, bounds]);
 
   return <View ref={root} collapsable={false} onLayout={() => root.current?.measureInWindow((x, y) => { origin.current = { x, y }; })}
-    style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} {...responder.panHandlers}>
+    style={StyleSheet.absoluteFill} {...responder.panHandlers}>
     <Svg width={width} height={height} accessibilityLabel={`Plan du pont ${deck}. Le trajet est aussi disponible sous forme d’étapes.`}>
       <G transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>{content}</G>
     </Svg>

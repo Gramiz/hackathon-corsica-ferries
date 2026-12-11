@@ -47,6 +47,7 @@ test('lecture d’un QR : URL de l’app, code imprimé ou contenu inconnu', () 
   assert.equal(parseScan('https://exemple.fr/guidance?depart=r-5-av').kind, 'anchor');
   assert.equal(parseScan('http://192.168.1.20:8081/parking?place=3-B-12').kind, 'spot');
   assert.equal(parseScan('  R-6-AR ').kind, 'anchor');
+  assert.equal(parseScan('corsicacabines://parking?place=3-B-12').kind, 'spot');
   assert.equal(parseScan('2-A-1').kind, 'spot');
   assert.equal(parseScan('https://www.corsica-ferries.fr').kind, 'unknown');
 });
