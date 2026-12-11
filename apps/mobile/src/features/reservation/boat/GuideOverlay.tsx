@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import * as THREE from 'three';
-import { useFrame, useThree } from './fiber';
+import { useFrame, useThree, type ThreeEvent } from './fiber';
 import { toX, toZ } from './boat-view';
+import { flatText } from './flat-text';
 
 // Calque de guidage posé sur le pont affiché : trajet, « Vous êtes ici » (avec le halo
 // d'incertitude du suivi par capteurs), destination et places de parking des garages.
@@ -13,7 +14,12 @@ export interface GuideOverlayData {
   here?: { x: number; y: number; radius: number } | null;
   target?: { x: number; y: number } | null;
   spots?: { id: string; x: number; y: number; width: number; height: number; state: GuideSpotState }[];
+  /** Repères QR du trajet sur ce pont : déjà passés, le prochain à scanner (affiché en plus gros), plus loin. */
+  qrs?: { id: string; x: number; y: number; state: GuideQrState }[];
+  /** Clic sur le prochain QR : simule son scan (démonstration). */
+  onScanQr?: (id: string) => void;
 }
+export type GuideQrState = 'passed' | 'next' | 'ahead';
 const unitsPerMetre = 0.2122;
 const noRaycast = () => null;
 const planeGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -76,6 +82,8 @@ export function GuideOverlay({ data, reduceMotion }: { data: GuideOverlayData; r
     </group>)}
     {data.route.length > 1 && <RouteFlow route={data.route} material={materials.flow} reduceMotion={reduceMotion} />}
     {data.here && <HereMarker x={toX(data.here.x)} z={toZ(data.here.y)} radius={Math.max(.25, data.here.radius * unitsPerMetre)} materials={materials} reduceMotion={reduceMotion} />}
+    {data.qrs?.map(qr => <QrMarker key={qr.id} x={toX(qr.x)} z={toZ(qr.y)} state={qr.state} reduceMotion={reduceMotion}
+      onScan={qr.state === 'next' && data.onScanQr ? () => data.onScanQr!(qr.id) : undefined} />)}
     {data.target && <TargetPin x={toX(data.target.x)} z={toZ(data.target.y)} materials={materials} reduceMotion={reduceMotion} />}
   </group>;
 }
@@ -143,3 +151,87 @@ function TargetPin({ x, z, materials, reduceMotion }: { x: number; z: number; ma
     </group>
   </group>;
 }
+
+// ——— Repères QR ———
+// Motif de QR code stylisé (21 × 21 modules) : trois carrés de repérage et des modules fixes.
+const qrModules = 21;
+const qrPattern = (() => {
+  const on: [number, number][] = [];
+  const finder = (i: number, j: number) => [[0, 0], [qrModules - 7, 0], [0, qrModules - 7]].some(([x, y]) => {
+    const u = i - x!; const v = j - y!; if (u < 0 || v < 0 || u > 6 || v > 6) return null;
+    return u === 0 || v === 0 || u === 6 || v === 6 || (u >= 2 && u <= 4 && v >= 2 && v <= 4);
+  });
+  const inFinder = (i: number, j: number) => [[0, 0], [qrModules - 7, 0], [0, qrModules - 7]].some(([x, y]) => i >= x! - 1 && i <= x! + 7 && j >= y! - 1 && j <= y! + 7);
+  let seed = 7;
+  for (let j = 0; j < qrModules; j++) for (let i = 0; i < qrModules; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    if (inFinder(i, j) ? finder(i, j) : (i === 6 || j === 6) ? (i + j) % 2 === 0 : seed % 100 < 47) on.push([i, j]);
+  }
+  const positions: number[] = []; const size = 1 / qrModules;
+  for (const [i, j] of on) {
+    const x0 = -.5 + i * size; const y0 = .5 - (j + 1) * size; const x1 = x0 + size; const y1 = y0 + size;
+    positions.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y0, 0, x1, y1, 0, x0, y1, 0);
+  }
+  const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geometry;
+})();
+function roundedSquare(size: number, radius: number) {
+  const h = size / 2; const shape = new THREE.Shape();
+  shape.moveTo(-h + radius, -h); shape.lineTo(h - radius, -h); shape.quadraticCurveTo(h, -h, h, -h + radius);
+  shape.lineTo(h, h - radius); shape.quadraticCurveTo(h, h, h - radius, h); shape.lineTo(-h + radius, h);
+  shape.quadraticCurveTo(-h, h, -h, h - radius); shape.lineTo(-h, -h + radius); shape.quadraticCurveTo(-h, -h, -h + radius, -h);
+  return new THREE.ShapeGeometry(shape, 6);
+}
+const qrCard = roundedSquare(1, .16); const qrGlow = new THREE.CircleGeometry(1, 40);
+// Étiquette « Scanner ici » sous le prochain QR.
+const qrTag = (() => { const g = roundedSquare(1, .5); return g; })();
+const qrMaterials = {
+  card: new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, depthTest: false, depthWrite: false }),
+  border: new THREE.MeshBasicMaterial({ color: '#252B6A', transparent: true, depthTest: false, depthWrite: false }),
+  nextBorder: new THREE.MeshBasicMaterial({ color: '#FFED00', transparent: true, depthTest: false, depthWrite: false }),
+  ink: new THREE.MeshBasicMaterial({ color: '#252B6A', transparent: true, depthTest: false, depthWrite: false }),
+  passedInk: new THREE.MeshBasicMaterial({ color: '#9AA0BD', transparent: true, depthTest: false, depthWrite: false }),
+  glow: new THREE.MeshBasicMaterial({ color: '#FFED00', transparent: true, opacity: .35, depthTest: false, depthWrite: false }),
+  shadow: new THREE.MeshBasicMaterial({ color: '#0B1030', transparent: true, opacity: .2, depthTest: false, depthWrite: false }),
+  hit: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+};
+function QrMarker({ x, z, state, reduceMotion, onScan }: { x: number; z: number; state: GuideQrState; reduceMotion: boolean; onScan?: () => void }) {
+  const billboard = useRef<THREE.Group>(null); const glow = useRef<THREE.Mesh>(null);
+  const { camera } = useThree(); const invalidate = useThree(state => state.invalidate);
+  const next = state === 'next';
+  // Taille à l'écran (pixels) : le prochain QR est nettement plus gros.
+  const size = next ? 34 : 17;
+  const label = useMemo(() => next ? flatText('Prochain QR', 10) : null, [next]);
+  const labelWidth = label ? (label.boundingBox?.max.x ?? 0) - (label.boundingBox?.min.x ?? 0) + 16 : 0;
+  useEffect(() => () => label?.dispose(), [label]);
+  useFrame(({ clock }) => {
+    if (!billboard.current) return;
+    billboard.current.quaternion.copy(camera.quaternion);
+    billboard.current.scale.setScalar(1 / (camera as THREE.OrthographicCamera).zoom);
+    if (glow.current) { glow.current.scale.setScalar(size * (reduceMotion ? .95 : .9 + Math.sin(clock.elapsedTime * 3) * .12)); if (!reduceMotion) invalidate(); }
+  });
+  function scan(event: ThreeEvent<MouseEvent>) {
+    if (!onScan) return; event.stopPropagation();
+    if (event.delta > 6) return;
+    onScan();
+  }
+  return <group position={[x, ribbonTop + (next ? .9 : .55), z]}>
+    {/* Pied du panneau, posé sur le pont. */}
+    <mesh raycast={noRaycast} geometry={cylinderGeometry} material={next ? qrMaterials.nextBorder : qrMaterials.border} scale={[.018, next ? .9 : .55, .018]} position={[0, -(next ? .45 : .275), 0]} />
+    <group ref={billboard} onClick={scan}
+      onPointerOver={() => { if (onScan && typeof document !== 'undefined') document.body.style.cursor = 'pointer'; }}
+      onPointerOut={() => { if (typeof document !== 'undefined') document.body.style.cursor = ''; }}>
+      {next && <mesh ref={glow} raycast={noRaycast} geometry={qrGlow} material={qrMaterials.glow} scale={size * .9} renderOrder={30} />}
+      <mesh raycast={noRaycast} geometry={qrCard} material={qrMaterials.shadow} scale={size + 3} position={[1.2, -2, 0]} renderOrder={31} />
+      <mesh raycast={noRaycast} geometry={qrCard} material={next ? qrMaterials.nextBorder : qrMaterials.border} scale={size + 3} renderOrder={32} />
+      <mesh raycast={noRaycast} geometry={qrCard} material={qrMaterials.card} scale={size} position={[0, 0, .05]} renderOrder={33} />
+      <mesh raycast={noRaycast} geometry={qrPattern} material={state === 'passed' ? qrMaterials.passedInk : qrMaterials.ink} scale={size * .78} position={[0, 0, .1]} renderOrder={34} />
+      {label && <group position={[0, -size / 2 - 15, 0]}>
+        <mesh raycast={noRaycast} geometry={qrTag} material={qrMaterials.border} scale={[labelWidth, 18, 1]} renderOrder={35} />
+        <mesh raycast={noRaycast} geometry={label} material={qrMaterials.nextBorder} position={[0, -3.6, .1]} renderOrder={36} />
+      </group>}
+      {onScan && <mesh geometry={planeGeometryUpright} material={qrMaterials.hit} scale={size + 14} position={[0, 0, .2]} />}
+    </group>
+  </group>;
+}
+const planeGeometryUpright = new THREE.PlaneGeometry(1, 1);

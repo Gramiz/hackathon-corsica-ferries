@@ -2,7 +2,7 @@ import React, { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffe
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   advance, cabins as planCabins, confirmTransfer, deckLabel, initialTracker,
-  formatDuration, pointAlong, resolveTarget, routeTo, shipDecks, shipPois, turn, warmWalkGraph,
+  formatDuration, nextRouteQr, pointAlong, qrBehind, resolveTarget, routeQrCodes, routeTo, shipDecks, shipPois, turn, warmWalkGraph,
   type GuideRoute, type RouteStep, type ShipDeckId, type TrackerState,
 } from '@corsica/shared';
 import { useBoat } from '../../lib/boat-context';
@@ -50,6 +50,7 @@ const parsePlace = (value: string | undefined): Place | null => {
 // qui relèvent des consignes de l'équipage).
 const serviceCategories = ['food', 'lounge', 'services', 'pets'];
 const strideKey = 'corsica:longueur-pas';
+const arrived0 = (tracker: TrackerState) => tracker.status === 'arrived';
 
 export default function GuidanceScreen() {
   const params = useLocalSearchParams<{ depart?: string; vers?: string; cabin?: string; place?: string }>();
@@ -121,6 +122,26 @@ export default function GuidanceScreen() {
   const [message, setMessage] = useState('');
   const say = (text: string) => setMessage(text);
 
+  // Repères QR (paliers d'escalier et d'ascenseur) devant lesquels passe le trajet.
+  const routeQrs = useMemo(() => routeQrCodes(steps), [steps]);
+  const [scanned, setScanned] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => { setScanned(new Set()); }, [routeKey]);
+  const nextQr = arrived0(tracker) ? null : nextRouteQr(routeQrs, tracker.step, tracker.metres, scanned);
+  const qrWhere = !nextQr ? '' : nextQr.step > tracker.step
+    ? `après ${steps[tracker.step]?.transfer?.kind === 'lift' ? 'l’ascenseur' : 'l’escalier'}, au ${deckLabel(nextQr.anchor.level)}`
+    : (() => { const metres = Math.round(nextQr.metres - tracker.metres); return metres > 1 ? `dans ${metres} m` : 'devant vous'; })();
+  // Scan d'un QR (simulé en démonstration) : la position est recalée sur le repère.
+  const scanQr = useCallback((id: string) => {
+    const qr = routeQrs.find(item => item.anchor.id === id); if (!qr) return;
+    const step = steps[qr.step]!;
+    const atTransfer = !!step.transfer && qr.metres >= step.metres - 0.5;
+    const last = qr.step === steps.length - 1 && qr.metres >= step.metres - 1.5;
+    setTracker({ ...initialTracker(qr.step), metres: atTransfer ? step.metres : qr.metres, awaitingTransfer: atTransfer, status: last ? 'arrived' : 'ok' });
+    setScanned(previous => new Set([...previous, id]));
+    setDeckId(qr.anchor.deck);
+    say(`QR scanné : ${qr.anchor.label}. Votre position est recalée.`);
+  }, [routeQrs, steps]);
+
   // Calque de guidage pour le pont affiché.
   const guide = useMemo<GuideOverlayData>(() => {
     const onDeck = steps.filter(step => step.level === level);
@@ -131,8 +152,11 @@ export default function GuidanceScreen() {
       route: onDeck.flatMap(step => step.points),
       here: herePosition,
       target: end && end.level === level ? { x: end.x, y: end.y } : null,
+      qrs: routeQrs.filter(qr => qr.anchor.level === level).map(qr => ({ id: qr.anchor.id, x: qr.anchor.x, y: qr.anchor.y,
+        state: qr === nextQr ? 'next' as const : (scanned.has(qr.anchor.id) || qrBehind(qr, tracker.step, tracker.metres) || tracker.status === 'arrived') ? 'passed' as const : 'ahead' as const })),
+      onScanQr: scanQr,
     };
-  }, [steps, level, start, current, tracker.metres, tracker.uncertainty, tracker.status, end]);
+  }, [steps, level, start, current, tracker.metres, tracker.uncertainty, tracker.status, tracker.step, end, routeQrs, nextQr, scanQr, scanned]);
 
   // Vue.
   const defaultCamera = useMemo<BoatView>(() => desktop ? { ...initialBoatView, yaw: .52, tilt: .95, zoom: 1.02 } : { ...initialBoatView, yaw: -.95, tilt: .9, zoom: 1.05 }, [desktop]);
@@ -209,6 +233,11 @@ export default function GuidanceScreen() {
             <span className="gd-step-text"><strong>{step.title}</strong><span>{step.detail}</span><em>{capitalize(deckLabel(step.level))} · {step.metres} m{step.transfer ? ` · ${step.transfer.kind === 'lift' ? 'ascenseur, attente comprise' : 'escalier'}` : ''} · {formatDuration(step.seconds)}</em></span>
           </button>
         </li>)}</ol>}
+        {nextQr && route && <div className="gd-qr-next" aria-live="polite">
+          <span className="gd-qr-next-icon" aria-hidden="true"><Icon name="qr" size={22} color="#252B6A" /></span>
+          <div><strong>Prochain QR code · {qrWhere}</strong><span>{nextQr.anchor.label}</span></div>
+          <button className="cf-btn cf-btn--small cf-btn--ghost" onClick={() => scanQr(nextQr.anchor.id)}>Scanner</button>
+        </div>}
         {current && !arrived && <button className="cf-btn gd-next" onClick={nextStep}>
           {current.transfer ? `Je suis arrivé au ${deckLabel(current.transfer.toLevel)}` : 'Je suis arrivé'}<Icon name="check" size={18} color="currentColor" />
         </button>}
@@ -296,5 +325,6 @@ function GuideLegend() {
     <li><span className="gd-key gd-key--target" aria-hidden="true" />Destination</li>
     <li><span className="gd-key gd-key--stairs" aria-hidden="true" />Escalier</li>
     <li><span className="gd-key gd-key--lift" aria-hidden="true" />Ascenseur</li>
+    <li><span className="gd-key gd-key--qr" aria-hidden="true" />QR code du trajet</li>
   </ul>;
 }

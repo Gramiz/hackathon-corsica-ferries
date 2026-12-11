@@ -4,7 +4,7 @@ import { cabins } from './boat';
 import { shipDecks } from './ship-layout';
 import { stairCages } from './ship-stairs';
 import { modelFromPlan, walkable, warmWalkGraph } from './ship-walk';
-import { anchorEndpoint, anchors, findAnchor, findParkingSpot, formatDuration, parkingSpots, parseScan, routeTo, spotEndpoint, type GuideRoute } from './wayfinding';
+import { anchorEndpoint, anchors, findAnchor, findParkingSpot, formatDuration, nextRouteQr, parkingSpots, parseScan, resolveTarget, routeQrCodes, routeTo, spotEndpoint, type GuideRoute } from './wayfinding';
 
 const deckOfLevel = (level: number) => shipDecks.find(deck => deck.level === level)!.id;
 /** Aucun point du tracé (échantillonné tous les 5 cm) dans un mur, une cabine ou une cage. */
@@ -102,4 +102,19 @@ test('distance et temps : cohérents avec la marche, les escaliers et l’attent
   assert.ok(Math.abs(route.seconds - (route.metres / 1.1 + transfer)) < 3, `${route.seconds} s`);
   assert.equal(formatDuration(40), '40 s');
   assert.equal(formatDuration(130), '2 min');
+});
+
+test('QR codes du trajet : repères de palier dans l’ordre de la marche, le prochain avance avec le passager', () => {
+  const route = routeTo(resolveTarget({ kind: 'cabin', id: '8249' })!, { kind: 'cabin', id: '5920' })!;
+  const qrs = routeQrCodes(route.steps);
+  assert.ok(qrs.length >= 2, 'au moins un QR par pont traversé');
+  assert.deepEqual(qrs.map(qr => qr.anchor.level), [...qrs.map(qr => qr.anchor.level)].sort((a, b) => b - a), 'ordre de la marche');
+  assert.equal(new Set(qrs.map(qr => qr.anchor.id)).size, qrs.length, 'chaque QR une seule fois');
+  for (const qr of qrs) assert.equal(qr.anchor.level, route.steps[qr.step]!.level);
+  // Devant le premier QR : c'est lui le prochain, puis le suivant une fois scanné.
+  assert.equal(nextRouteQr(qrs, qrs[0]!.step, qrs[0]!.metres), qrs[0]);
+  assert.equal(nextRouteQr(qrs, qrs[0]!.step, qrs[0]!.metres, new Set([qrs[0]!.anchor.id])), qrs[1]);
+  // Arrivé sur le pont suivant (début d'étape) : le QR du palier reste à scanner.
+  assert.equal(nextRouteQr(qrs, qrs[1]!.step, 0, new Set([qrs[0]!.anchor.id])), qrs[1]);
+  assert.equal(nextRouteQr(qrs, route.steps.length - 1, route.steps.at(-1)!.metres), null);
 });
