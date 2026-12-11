@@ -4,8 +4,12 @@ import React, { memo, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { onLiveryLoaded } from '../reservation/boat/livery-textures';
+import { registerIntroPreload } from '../intro/intro-state';
 import { type LonLat } from './voyage-route';
-import { px, pz, sea, VoyageWorld } from './voyage-world';
+import { px, pz, sea, ship, VoyageWorld } from './voyage-world';
+
+// Navire 3D construit pendant l'écran « Démarrer » du site, avant que le visiteur lance l'animation.
+registerIntroPreload(() => { ship(); });
 
 export type CameraMode = 'overview' | 'follow';
 type Props = {

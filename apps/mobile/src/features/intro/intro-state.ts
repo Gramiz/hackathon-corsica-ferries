@@ -22,3 +22,14 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export function useIntroDone() {
   return useSyncExternalStore(subscribe, () => done, () => true);
 }
+
+// Préchargements lancés pendant l'écran « Démarrer » (le visiteur ne regarde pas encore d'animation) :
+// par exemple la construction du navire 3D, qui bloque le fil principal quelques centaines de ms.
+const preloads: (() => void)[] = [];
+let preloaded = false;
+export function registerIntroPreload(task: () => void) { if (preloaded) task(); else preloads.push(task); }
+export function runIntroPreloads() {
+  if (preloaded) return;
+  preloaded = true;
+  for (const task of preloads.splice(0)) { try { task(); } catch { /* préchargement facultatif */ } }
+}
