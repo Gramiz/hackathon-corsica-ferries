@@ -13,7 +13,7 @@ export function VoyageProgram({ view, open, onOpenChange, maxListHeight }: { vie
   const events = voyageSchedule(sailing, reservation.cabinCount > 0);
   const next = events.find(event => voyageEventDate(sailing, event).getTime() > now);
   const day = (at: number) => boardingDayLabel(sailing.date, Math.floor(at / 1440));
-  return <View style={{ borderRadius: 18, backgroundColor: c.surface, overflow: 'hidden', shadowColor: '#0A153D', shadowOpacity: .12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}>
+  return <View style={{ alignSelf: 'stretch', borderRadius: 18, backgroundColor: c.surface, overflow: 'hidden', shadowColor: '#0A153D', shadowOpacity: .12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
       accessibilityLabel={next ? `Prochain moment : ${next.title}, ${day(next.at)} à ${next.time}. Afficher le programme` : 'Traversée terminée. Afficher le programme'}
       onPress={() => onOpenChange(!open)} style={({ pressed }) => ({ minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? .65 : 1 })}>

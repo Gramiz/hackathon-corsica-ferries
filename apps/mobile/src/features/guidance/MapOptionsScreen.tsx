@@ -11,6 +11,7 @@ import { Action, Body, Section, Surface } from '../../components/ui';
 import { ScanCode } from '../../components/ScanCode';
 import { Icon } from '../../components/Icon';
 import { NavigationContent, RouteDetails } from './NavigationPanel';
+import { WeatherDetails } from '../weather/NativeWeather';
 
 // Barre de titre et poignée de la feuille, au-dessus du contenu.
 const sheetHeader = 48;
@@ -55,7 +56,7 @@ export default function MapOptionsScreen() {
     completePosition();
   };
   const origin = (point: GuideEndpoint) => { map.chooseFrom(point); completePosition(); };
-  const label = mode === 'navigation' ? 'Navigation' : mode === 'service' ? 'Mon service à bord' : mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
+  const label = mode === 'weather' ? 'Météo de la traversée' : mode === 'navigation' ? 'Navigation' : mode === 'service' ? 'Mon service à bord' : mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
   const service = onboardServices.find(item => item.id === id);
   const poi = shipPois.find(place => place.id === id);
   const match = (text: string) => text.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr'));
@@ -82,7 +83,7 @@ export default function MapOptionsScreen() {
         <TextInput value={code} onChangeText={value => { setCode(value); setIssue(''); }} accessibilityLabel="Code du repère" placeholder="R-7-AV" placeholderTextColor={c.secondary} autoCapitalize="characters" autoCorrect={false} returnKeyType="go" onSubmitEditing={() => scanned(code)} style={[s.input, { backgroundColor: c.surface, color: c.ink, borderColor: c.line }]} />
         <Action title="Me situer avec ce code" disabled={!code.trim()} onPress={() => scanned(code)} />
         {!!issue && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 17 }}>{issue}</Text>}
-      </> : mode === 'place' && poi ? <>
+      </> : mode === 'weather' && trip.view ? <WeatherDetails sailing={trip.view.sailing} /> : mode === 'place' && poi ? <>
           <Text accessibilityRole="header" style={{ color: c.ink, fontSize: 28, fontWeight: '700' }}>{poi.label}</Text>
           <Body muted>Pont {poi.deck}</Body><Body>{poi.detail}</Body>
           <Action title="M’y rendre" onPress={() => { map.chooseTarget({ kind: 'poi', id: poi.id }); returnToMap(); }} />

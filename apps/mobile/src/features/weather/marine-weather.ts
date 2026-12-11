@@ -40,7 +40,8 @@ export async function fetchMarineForecast(sailing: Sailing, signal?: AbortSignal
     fetch(`https://api.open-meteo.com/v1/forecast?${common}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,weather_code&wind_speed_unit=kn`, { signal }),
   ]);
   if (!marine.ok || !weather.ok) throw new Error('Prévisions indisponibles');
-  const m = (await marine.json()).hourly as Record<string, (number | null)[]> & { time: string[] };
+  const marineData = await marine.json() as { utc_offset_seconds?: number; hourly: Record<string, (number | null)[]> & { time: string[] } };
+  const m = marineData.hourly;
   const w = (await weather.json()).hourly as Record<string, (number | null)[]> & { time: string[] };
   const windAt = new Map(w.time.map((time, i) => [time, i]));
   const all: WeatherHour[] = m.time.map((time, i) => {
@@ -54,7 +55,8 @@ export async function fetchMarineForecast(sailing: Sailing, signal?: AbortSignal
   const crossing = all.filter(hour => hour.time >= start.slice(0, 13) && hour.time <= end && hour.wave !== null);
   if (crossing.length >= 2) return { forCrossing: true, hours: crossing, partial: crossing[crossing.length - 1]!.time < end.slice(0, 13) };
   // Traversée trop lointaine (ou passée) : conditions des 12 prochaines heures.
-  const now = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T').slice(0, 13);
+  // Décalage fourni par l'API : le format de date de `toLocaleString` n'est pas garanti sur téléphone.
+  const now = new Date(Date.now() + (marineData.utc_offset_seconds ?? 3600) * 1000).toISOString().slice(0, 13);
   const from = Math.max(0, all.findIndex(hour => hour.time.slice(0, 13) === now));
   return { forCrossing: false, hours: all.slice(from, from + 13).filter(hour => hour.wave !== null), partial: false };
 }
@@ -90,5 +92,16 @@ export function weatherKind(code: number | null): { icon: 'sun' | 'cloudSun' | '
   if (code >= 95) return { icon: 'storm', label: 'Orages' };
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { icon: 'snow', label: 'Neige' };
   return { icon: 'rain', label: 'Pluie' };
+}
+const skyRank = { sun: 0, cloudSun: 1, cloud: 2, rain: 3, snow: 4, storm: 5 } as const;
+/** Ciel le plus défavorable de la période : un orage au départ ne doit pas disparaître derrière un midi calme. */
+export function worstSky(hours: Pick<WeatherHour, 'code'>[]) {
+  let worst: ReturnType<typeof weatherKind> | null = null;
+  for (const { code } of hours) {
+    if (code === null) continue;
+    const kind = weatherKind(code);
+    if (!worst || skyRank[kind.icon] > skyRank[worst.icon]) worst = kind;
+  }
+  return worst;
 }
 export const maxOf = (values: (number | null)[]) => values.reduce<number | null>((max, value) => value === null ? max : max === null ? value : Math.max(max, value), null);

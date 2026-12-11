@@ -14,6 +14,7 @@ import type { GuideOverlayData } from '../reservation/boat/GuideOverlay';
 import { NativeDeckPlan } from './NativeDeckPlan';
 import { openMapOptions } from './NavigationPanel';
 import { VoyageProgram } from './VoyageProgram';
+import { WeatherButton } from '../weather/NativeWeather';
 
 const Scene = lazy(() => import('../reservation/BoatScene').then(module => ({ default: module.BoatScene })));
 const compatible = cabins.map(cabin => cabin.id);
@@ -79,6 +80,7 @@ export default function GuidanceScreen() {
     {(decksOpen || programOpen) && <Pressable accessibilityRole="button" accessibilityLabel="Fermer la liste" onPress={() => { setDecksOpen(false); setProgramOpen(false); }} style={[StyleSheet.absoluteFill, styles.veil]} />}
     {trip && <View pointerEvents="box-none" style={[styles.program, { top: inset.top + 64 }]}>
       <VoyageProgram view={trip} open={programOpen} onOpenChange={open => { setProgramOpen(open); setDecksOpen(false); }} maxListHeight={height - inset.top - bottom - 150} />
+      {!programOpen && !decksOpen && <WeatherButton sailing={trip.sailing} onPress={() => openMapOptions('weather')} />}
     </View>}
     <View pointerEvents="box-none" style={[styles.bottom, { bottom }]}>
       <DeckPicker deck={map.deck} open={decksOpen} onOpenChange={open => { setDecksOpen(open); setProgramOpen(false); }} onChange={map.setDeck} maxListHeight={height - inset.top - bottom - 190} />
@@ -101,7 +103,7 @@ const styles = StyleSheet.create({
   zoom: { position: 'absolute', right: 16, gap: 8, zIndex: 5 },
   veil: { zIndex: 9 },
   // À gauche des boutons de zoom ; déplié, il passe au-dessus de tout.
-  program: { position: 'absolute', left: 16, right: 76, zIndex: 11 },
+  program: { position: 'absolute', left: 16, right: 76, zIndex: 11, gap: 10, alignItems: 'flex-start' },
   bottom: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, zIndex: 10 },
   actions: { alignItems: 'center', gap: 12 },
   gps: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
