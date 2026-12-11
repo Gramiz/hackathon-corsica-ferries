@@ -108,3 +108,22 @@
 .gd-cage-steps { fill:none; stroke:#FFFFFF; stroke-width:1; }
 .gd-key--stairs { background:#F2A93B; }
 .gd-key--lift { background:var(--cf-pmr); }
+
+/* Repères QR du trajet (plan 2D) : le prochain à scanner est plus gros, cerclé de jaune. */
+.gd-qr-frame { fill:#252B6A; }
+.gd-qr-card { fill:#FFFFFF; }
+.gd-qr-ink { fill:#252B6A; fill-rule:evenodd; }
+.gd-qr--passed .gd-qr-frame { fill:#9AA0BD; } .gd-qr--passed .gd-qr-ink { fill:#9AA0BD; }
+.gd-qr--next { cursor:pointer; }
+.gd-qr--next .gd-qr-frame { fill:#FFED00; stroke:#252B6A; stroke-width:.8; }
+.gd-qr-glow { fill:#FFED00; opacity:.35; transform-box:fill-box; transform-origin:center; animation:gd-qr-pulse 1.6s ease-in-out infinite; }
+.gd-qr-tag rect { fill:#252B6A; } .gd-qr-tag text { fill:#FFED00; font-size:4.4px; font-weight:800; text-anchor:middle; }
+.gd-qr--next:focus-visible { outline:none; } .gd-qr--next:focus-visible .gd-qr-frame { stroke:#0A74DA; stroke-width:1.6; }
+@keyframes gd-qr-pulse { 0%,100% { transform:scale(.85); } 50% { transform:scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .gd-qr-glow { animation:none; } }
+.gd-key--qr { background:#FFFFFF; border:2px solid #252B6A; border-radius:3px; }
+.gd-qr-next { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px; background:#FFFBD1; border:1px solid #F0E27A; }
+.gd-qr-next-icon { width:38px; height:38px; border-radius:10px; background:#FFFFFF; border:2px solid #252B6A; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+.gd-qr-next div { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; font-size:13px; }
+.gd-qr-next strong { font-size:14px; }
+.gd-qr-next span { color:var(--cf-muted); }
