@@ -1,0 +1,33 @@
+/* Carte « Votre trajet » : route de la traversée et navire en 3D. */
+.voyage-card { padding:24px; display:flex; flex-direction:column; gap:16px; color:var(--cf-navy); }
+.voyage-card .card-icon--voyage { background:linear-gradient(160deg,#3B4186,#252B6A); }
+.voyage-stage { position:relative; height:360px; border-radius:14px; overflow:hidden; background:#2F6EA8; }
+/* Dans la colonne principale, la carte s'étire jusqu'à la carte « Services à bord » ; la vue 3D prend la hauteur gagnée. */
+.home-main:has(.voyage-card) { align-self:stretch; }
+.home-main .voyage-card { flex:1 1 auto; }
+.home-main .voyage-stage { flex:1 1 auto; height:auto; min-height:360px; }
+.voyage-scene { position:absolute; inset:0; }
+.voyage-scene canvas { display:block; cursor:default; }
+.voyage-loading { position:absolute; inset:0; }
+.voyage-fallback { margin:0; padding:24px; color:#FFFFFF; font-weight:600; }
+.voyage-status { position:absolute; left:12px; top:12px; margin:0; max-width:calc(100% - 24px); padding:8px 12px; border-radius:10px; background:rgba(255,255,255,.94); font-size:13px; font-weight:700; box-shadow:0 2px 10px rgba(8,12,40,.18); }
+.voyage-status--sim { background:var(--cf-yellow); }
+.voyage-views { position:absolute; right:12px; bottom:12px; display:flex; padding:3px; gap:2px; border-radius:12px; background:rgba(37,43,106,.92); }
+.voyage-views button { min-height:36px; padding:0 12px; border:0; border-radius:9px; background:transparent; color:#FFFFFF; font-size:12px; font-weight:700; cursor:pointer; }
+.voyage-views button[aria-pressed="true"] { background:var(--cf-yellow); color:var(--cf-navy); }
+.voyage-views button:hover:not([aria-pressed="true"]) { background:rgba(255,255,255,.14); }
+.voyage-controls { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.voyage-controls .cf-btn { display:inline-flex; align-items:center; gap:8px; }
+.voyage-controls .cf-link { display:inline-flex; align-items:center; gap:6px; }
+.voyage-slider { flex:1; min-width:180px; display:flex; }
+.voyage-slider input { width:100%; accent-color:var(--cf-navy); min-height:44px; cursor:pointer; }
+.voyage-facts { margin:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px 18px; padding-top:16px; border-top:1px dashed var(--cf-line); }
+.voyage-facts div { display:flex; flex-direction:column; min-width:0; }
+.voyage-facts dt { font-size:11px; font-weight:800; letter-spacing:1.1px; text-transform:uppercase; color:var(--cf-muted); margin-bottom:4px; }
+.voyage-facts dd { margin:0; display:flex; flex-direction:column; font-size:16px; font-weight:800; font-variant-numeric:tabular-nums; }
+.voyage-facts small { font-size:12px; font-weight:500; color:var(--cf-muted); }
+@media (max-width:640px) {
+  .voyage-card { padding:18px; }
+  .voyage-stage { height:280px; }
+  .voyage-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

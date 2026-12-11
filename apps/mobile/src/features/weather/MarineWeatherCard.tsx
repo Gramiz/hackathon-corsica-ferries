@@ -26,7 +26,7 @@ export function MarineWeatherCard({ sailing }: { sailing: Sailing }) {
       <div><h2 id="weather-title">Météo marine</h2>
         <p className="card-sub">{state.status === 'ready' && !state.forecast.forCrossing ? 'Conditions actuelles en mer' : `${sailing.departure} → ${sailing.arrival}, pendant la traversée`}</p></div>
     </div>
-    {state.status === 'loading' && <div className="wx-skeleton" role="status" aria-label="Chargement des prévisions" />}
+    {state.status === 'loading' && <div className="wx-skeleton cf-loading-box" role="status" aria-label="Chargement des prévisions"><span className="cf-loading" aria-hidden="true">Chargement…</span></div>}
     {state.status === 'error' && <div className="wx-error"><p>Prévisions indisponibles pour le moment.</p><button className="cf-btn cf-btn--small cf-btn--ghost" onClick={() => setAttempt(n => n + 1)}>Réessayer</button></div>}
     {state.status === 'ready' && <Forecast forecast={state.forecast} />}
   </section>;
