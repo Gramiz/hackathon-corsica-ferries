@@ -9,6 +9,7 @@ import { useReservation } from '../../lib/reservation-context';
 import { useNativeMap } from '../../lib/native-map-context';
 import { useColors } from '../../theme';
 import { BoardingPass } from './BoardingPass';
+import { WalletButton } from './WalletButton';
 
 export default function HomeScreen() {
   const c = useColors(); const trip = useTrip(); const map = useNativeMap();
@@ -23,6 +24,7 @@ export default function HomeScreen() {
     {trip.recorded && <Body style={{ color: c.success }}>Vos cabines ont été enregistrées.</Body>}
     {(trip.error || trip.cached) && <Surface><Body muted>Dernier billet enregistré sur ce téléphone. Tirez vers le bas pour actualiser.</Body></Surface>}
     <BoardingPass view={view} />
+    <WalletButton reference={reservation.ref} />
     <Section title={reservation.cabinCount > 1 ? 'Mes cabines' : 'Ma cabine'}>
       {reservation.cabinTypes?.length > 0 && <Body>{describeCabinTypes(reservation.cabinTypes)}</Body>}
       {cabins.length > 0 ? <Surface style={{ gap: 0 }}>{cabins.map((cabin, index) => <Pressable key={cabin.id} accessibilityRole="button" accessibilityLabel={`Rejoindre la cabine ${cabin.id}, pont ${cabin.deck}`} onPress={() => { map.chooseTarget({ kind: 'cabin', id: cabin.id }); router.navigate('/'); }} style={({ pressed }) => ({ minHeight: 72, paddingVertical: 12, borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: c.line, flexDirection: 'row', gap: 12, alignItems: 'center', opacity: pressed ? .65 : 1 })}>

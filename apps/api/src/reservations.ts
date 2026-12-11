@@ -55,7 +55,7 @@ async function groupView(db: Db, group: GroupRow): Promise<TravelGroupView> {
   }));
   return { id: group.id, code: group.code, sailingId: group.sailing_id, captainRef: group.captain_ref, createdAt: new Date(group.created_at).toISOString(), members };
 }
-async function reservationView(db: Db, ref: string): Promise<ReservationView | undefined> {
+export async function reservationView(db: Db, ref: string): Promise<ReservationView | undefined> {
   const row = await reservation(db, ref); if (!row) return undefined;
   const sailing = demoSailingById(row.sailing_id)!;
   const groupRow = await groupOf(db, ref);
