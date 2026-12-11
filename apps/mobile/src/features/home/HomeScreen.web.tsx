@@ -24,7 +24,12 @@ export default function HomeScreen() {
     if (!recorded) return;
     const timer = setTimeout(trip.dismissRecorded, 12000); return () => clearTimeout(timer); }, [recorded]);
   const firstName = view ? firstNameOf(view.reservation.holderName) : '';
-  return <main className="home">
+  return <div className="home-page">
+    {/* Fond : le Mega Serena en photo, fondu dans la page (bandeau du haut et bas de page). */}
+    <div className="home-backdrop" aria-hidden="true"><div className="home-backdrop-photo" /><svg className="home-backdrop-waves" viewBox="0 0 1440 120" preserveAspectRatio="none">
+      <path d="M0 70 C 240 30 480 110 720 70 S 1200 30 1440 70" /><path d="M0 92 C 260 60 500 122 760 90 S 1220 62 1440 92" />
+    </svg></div>
+    <main className="home">
     {recorded && <div className="home-banner" role="status">
       <span className="home-banner-icon"><Icon name="check" size={20} color="#FFFFFF" /></span>
       <strong>{view?.cabins.length === 1 ? 'Votre cabine a bien été enregistrée' : 'Vos cabines ont bien été enregistrées'}</strong>
@@ -51,7 +56,12 @@ export default function HomeScreen() {
       </div>
     </div>}
     <DemoSwitcher />
-  </main>;
+  </main>
+    <footer className="home-footer" aria-label="Le Mega Serena">
+      <div className="home-footer-photo" aria-hidden="true" />
+      <p><strong>Mega Serena</strong>Bon voyage à bord avec Corsica Ferries</p>
+    </footer>
+  </div>;
 }
 
 /** « S'enregistrer » : confirme l'enregistrement, ferme la session et affiche « Vous êtes enregistré ». */
