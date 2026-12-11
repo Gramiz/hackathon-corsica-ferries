@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { introShouldPlay, markIntroDone } from './intro-state';
 import './intro.css';
 
 // Animation d'entrée sur le site : le navire traverse la mer sous le logo, puis l'écran s'efface.
@@ -7,20 +8,15 @@ import './intro.css';
 // une seule fois par chargement, la navigation interne ne le rejoue pas.
 // Passable d'un clic ou d'une touche, absente si l'utilisateur a demandé de réduire les animations.
 const duration = 2600;
-const homePath = /^\/(index)?\/?$/;
 
 /** Conservé pour « Nouvelle session » : le retour à l'accueil par rechargement rejoue déjà l'animation. */
 export function resetIntro() { /* rien à effacer */ }
 
 export function IntroSplash() {
-  const [phase, setPhase] = useState<'hidden' | 'playing' | 'leaving'>(() => {
-    if (typeof window === 'undefined') return 'hidden';
-    if (!homePath.test(window.location.pathname)) return 'hidden';
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'hidden';
-    return 'playing';
-  });
+  const [phase, setPhase] = useState<'hidden' | 'playing' | 'leaving'>(() => introShouldPlay() ? 'playing' : 'hidden');
   useEffect(() => {
-    if (phase === 'hidden') return;
+    // L'accueil monte ses cartes une fois l'écran d'entrée complètement parti.
+    if (phase === 'hidden') { markIntroDone(); return; }
     if (phase === 'playing') { const timer = setTimeout(() => setPhase('leaving'), duration); return () => clearTimeout(timer); }
     const timer = setTimeout(() => setPhase('hidden'), 650); return () => clearTimeout(timer);
   }, [phase]);

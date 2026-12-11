@@ -51,6 +51,8 @@
 .home-main { display:flex; flex-direction:column; gap:24px; min-width:0; }
 .home-main .home-card:nth-child(2) { animation-delay:.08s; }
 .home-side { display:flex; flex-direction:column; gap:24px; min-width:0; }
+.home-wide { grid-column:1 / -1; min-width:0; }
+.home-wide .home-card { animation-delay:.2s; }
 .home-card { background:var(--cf-card); border-radius:var(--cf-radius); box-shadow:var(--cf-shadow); animation:cf-rise .5s cubic-bezier(.2,.8,.2,1) both; }
 .home-side .home-card:nth-child(1) { animation-delay:.06s; } .home-side .home-card:nth-child(2) { animation-delay:.12s; } .home-side .home-card:nth-child(3) { animation-delay:.18s; }
 .home-skeleton { background:linear-gradient(90deg,#FFFFFF 0%,#EEF0F6 50%,#FFFFFF 100%); background-size:200% 100%; animation:cf-shimmer 1.4s linear infinite; }
@@ -73,7 +75,8 @@
 .pass-time { font-size:24px; font-weight:700; margin-top:6px; font-variant-numeric:tabular-nums; }
 .pass-date { font-size:14px; color:var(--cf-muted); font-weight:600; text-transform:capitalize; }
 .pass-arrow { flex:1; display:flex; align-items:center; gap:10px; min-width:60px; }
-.pass-arrow span { flex:1; height:2px; background:repeating-linear-gradient(90deg,var(--cf-navy) 0 6px,transparent 6px 11px); opacity:.45; }
+/* Seulement les deux traits pointillés : l'icône du bateau est elle aussi un <span>, sans ces rayures. */
+.pass-arrow > span:not([aria-hidden]) { flex:1; height:2px; background:repeating-linear-gradient(90deg,var(--cf-navy) 0 6px,transparent 6px 11px); opacity:.45; }
 .pass-facts { margin:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:16px 20px; padding-top:20px; border-top:1px dashed var(--cf-line); }
 .pass-facts div { min-width:0; }
 .pass-facts dt { font-size:11px; font-weight:800; letter-spacing:1.1px; text-transform:uppercase; color:var(--cf-muted); margin-bottom:4px; }
