@@ -2,6 +2,7 @@ import React, { Component, Suspense, lazy, useCallback, useEffect, useMemo, useS
 import { ActivityIndicator, AppState, Image, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { cabins, pointAlong, shipDecks } from '@corsica/shared';
 import { useNativeMap } from '../../lib/native-map-context';
 import { useTrip } from '../../lib/trip-context';
@@ -14,6 +15,7 @@ import type { GuideOverlayData } from '../reservation/boat/GuideOverlay';
 import { NativeDeckPlan } from './NativeDeckPlan';
 import { openMapOptions } from './NavigationPanel';
 import { VoyageProgram } from './VoyageProgram';
+import { SeaBackground } from './SeaBackground';
 import { WeatherButton } from '../weather/NativeWeather';
 
 const Scene = lazy(() => import('../reservation/BoatScene').then(module => ({ default: module.BoatScene })));
@@ -56,9 +58,11 @@ export default function GuidanceScreen() {
     map.setNavigation('hidden');
     openMapOptions('navigation');
   }, [map.navigation, map.setNavigation]));
-  return <View style={[styles.page, { backgroundColor: c.background }]}>
+  return <View style={styles.page}>
+    {focused && <StatusBar style="light" />}
+    <SeaBackground />
     {map.sceneStatus !== 'failed' && <View style={[StyleSheet.absoluteFill, { opacity: map.display === '3d' ? 1 : 0 }]} pointerEvents={map.display === '3d' ? 'auto' : 'none'} accessibilityElementsHidden={map.display !== '3d'}>
-      <SceneBoundary onError={map.failScene}><Suspense fallback={<View style={styles.center}><ActivityIndicator color={c.primary} accessibilityLabel="Préparation du navire" /></View>}>
+      <SceneBoundary onError={map.failScene}><Suspense fallback={<View style={styles.center}><ActivityIndicator color="#FFFFFF" accessibilityLabel="Préparation du navire" /></View>}>
         <Scene deckId={map.deck} cabins={cabins} occupied={empty} selected={selected} compatible={compatible} view={view} onView={setView}
           onSelect={id => map.chooseTarget({ kind: 'cabin', id })} onSelectPoi={id => openMapOptions('place', id)} onSelectDeck={map.setDeck}
           dark={dark} night exploded={false} selectedPoi={map.target?.kind === 'poi' ? map.target.id : null} guide={guide}

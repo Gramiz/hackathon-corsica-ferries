@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import { onboardServices, anchorEndpoint, anchors, cabins, parseScan, resolveTarget, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
+import { QrCamera } from '../../components/QrCamera';
+import { onboardServices, anchorEndpoint, anchors, cabins, findParkingSpot, parseScan, resolveTarget, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
 import { useNativeMap } from '../../lib/native-map-context';
 import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
@@ -20,7 +20,6 @@ export default function MapOptionsScreen() {
   const { mode = 'destination', id, returnTo } = useLocalSearchParams<{ mode?: string; id?: string; returnTo?: string }>();
   const map = useNativeMap(); const trip = useTrip(); const c = useColors();
   const [query, setQuery] = useState(''); const [code, setCode] = useState(''); const [issue, setIssue] = useState('');
-  const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);
   // Hauteur d'ouverture de la navigation : jusqu'à la flèche, en fraction de la plus grande feuille.
   const { height } = useWindowDimensions(); const inset = useSafeAreaInsets();
@@ -31,10 +30,6 @@ export default function MapOptionsScreen() {
     setPeek(Math.round(Math.min(.9, Math.max(.3, fraction)) * 100) / 100);
   };
   const close = () => router.back();
-  // Depuis le bouton de la carte, la caméra s'ouvre directement : on demande l'accès sans écran intermédiaire.
-  useEffect(() => {
-    if (returnTo === 'map' && mode === 'scan' && permission && !permission.granted && permission.canAskAgain) void requestPermission();
-  }, [returnTo, mode, permission?.granted]);
   // La flèche agrandit la navigation ; on retrouve la hauteur d'ouverture après un sous-écran.
   useEffect(() => { if (mode !== 'navigation') setExpand(false); }, [mode]);
   const completePosition = () => {
@@ -46,8 +41,11 @@ export default function MapOptionsScreen() {
   const returnToMap = () => { router.dismissTo('/'); };
   const scanned = (raw: string) => {
     if (done.current) return;
-    if (!map.scan(parseScan(raw))) { setIssue('Ce code ne correspond pas à un repère connu du navire.'); return; }
+    const result = parseScan(raw);
+    if (!map.scan(result)) { setIssue('Ce code ne correspond pas à un repère connu du navire.'); return; }
     done.current = true;
+    // QR d'une place avec un billet véhicule : on propose aussi de la retenir.
+    if (result.kind === 'spot' && trip.view?.reservation.vehicle && trip.parking?.spotId !== result.spot.id) { router.replace({ pathname: '/parking', params: { place: result.spot.id } }); return; }
     AccessibilityInfo.announceForAccessibility('Votre position a été mise à jour.'); completePosition();
   };
   const choose = (target: GuideTarget) => {
@@ -62,6 +60,7 @@ export default function MapOptionsScreen() {
   const match = (text: string) => text.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr'));
   const places = shipPois.filter(place => !['access', 'exit'].includes(place.category) && match(place.label));
   const myCabins = trip.view?.cabins ?? [];
+  const car = trip.parking ? findParkingSpot(trip.parking.spotId) : null;
   const row = (key: string, title: string, detail: string, onPress: () => void, selected = false) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [s.row, { borderColor: c.line, opacity: pressed ? .6 : 1 }]}><View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.ink, fontSize: 17, fontWeight: '500' }}>{title}</Text><Text style={{ color: c.secondary, fontSize: 15 }}>{detail}</Text></View><Icon name={selected ? 'check' : 'chevron'} color={c.primary} size={18} /></Pressable>;
   return <>
     <Stack.Screen options={{ title: label, sheetAllowedDetents: mode !== 'navigation' ? [.65, 1] : expand ? [1] : [peek, 1], headerLeft: returnTo === 'navigation' && mode !== 'navigation' ? () => <Pressable accessibilityRole="button" accessibilityLabel="Retour à la navigation" onPress={() => { setQuery(''); router.setParams({ mode: 'navigation', returnTo: '' }); }} style={{ minWidth: 48, minHeight: 44, justifyContent: 'center' }}><Icon name="back" color={c.primary} /></Pressable> : undefined, headerRight: () => <Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}><Text style={{ color: c.primary, fontSize: 17, fontWeight: '600' }}>Fermer</Text></Pressable> }} />
@@ -77,8 +76,7 @@ export default function MapOptionsScreen() {
         <Body muted>Prestation de démonstration. Les conditions d’utilisation sont à confirmer auprès de l’équipage.</Body>
       </> : mode === 'scan' ? <>
         <Body>Visez le QR code d’un palier. Le scan vous situe sur le plan et recalcule votre trajet.</Body>
-        {permission?.granted ? <CameraView style={{ height: 280, borderRadius: 16, overflow: 'hidden' }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={event => scanned(event.data)} onMountError={() => setIssue('La caméra est indisponible. Saisissez le code du repère ci-dessous.')} />
-          : <><Body muted>La caméra est utilisée uniquement pour lire le repère. Vous pouvez aussi saisir son code.</Body><Action title={permission?.canAskAgain === false ? 'Ouvrir les réglages de la caméra' : 'Autoriser la caméra'} onPress={() => { if (permission?.canAskAgain === false) void Linking.openSettings(); else void requestPermission(); }} /></>}
+        <QrCamera autoRequest={returnTo === 'map'} onRead={scanned} onError={() => setIssue('La caméra est indisponible. Saisissez le code du repère ci-dessous.')} />
         <Text style={{ color: c.ink, fontSize: 17, fontWeight: '600' }}>Code imprimé sous le QR</Text>
         <TextInput value={code} onChangeText={value => { setCode(value); setIssue(''); }} accessibilityLabel="Code du repère" placeholder="R-7-AV" placeholderTextColor={c.secondary} autoCapitalize="characters" autoCorrect={false} returnKeyType="go" onSubmitEditing={() => scanned(code)} style={[s.input, { backgroundColor: c.surface, color: c.ink, borderColor: c.line }]} />
         <Action title="Me situer avec ce code" disabled={!code.trim()} onPress={() => scanned(code)} />
@@ -91,6 +89,7 @@ export default function MapOptionsScreen() {
         </> : mode === 'route' ? <RouteDetails /> : <>
           {mode === 'origin' && <Action title="Scanner un QR code" onPress={() => router.setParams({ mode: 'scan' })} />}
           <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Rechercher une cabine ou un service" placeholder="Cabine, restaurant, boutique…" placeholderTextColor={c.secondary} autoCorrect={false} style={[s.input, { backgroundColor: c.surface, color: c.ink, borderColor: c.line }]} />
+          {car && match(`ma voiture ${car.id}`) && <Section title="Ma voiture">{row('car', `Place ${car.id}`, `Garage ${car.deck}`, () => choose({ kind: 'spot', id: car.id }))}</Section>}
           {myCabins.some(cabin => match(cabin.id)) && <Section title="Mes cabines">{myCabins.filter(cabin => match(cabin.id)).map(cabin => row(`my${cabin.id}`, `Cabine ${cabin.id}`, `Pont ${cabin.deck}`, () => choose({ kind: 'cabin', id: cabin.id })))}</Section>}
           {mode === 'origin' && <Section title="Repères du navire">{anchors.filter(anchor => match(`${anchor.id} ${anchor.label}`)).map(anchor => row(anchor.id, anchor.label, anchor.id, () => origin(anchorEndpoint(anchor))))}</Section>}
           <Section title="Services à bord">{places.map(place => row(place.id, place.label, `Pont ${place.deck}`, () => choose({ kind: 'poi', id: place.id })))}</Section>

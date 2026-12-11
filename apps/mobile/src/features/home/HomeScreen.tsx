@@ -31,6 +31,10 @@ export default function HomeScreen() {
       {/* Une fois les cabines choisies, le titulaire n'a plus de bouton de modification. */}
       {!!reservation.cabinCount && (!cabins.length || role === 'member') && <Action title={cabins.length ? 'Voir mes cabines' : role === 'member' ? 'Voir le plan des cabines' : 'Choisir mes cabines'} secondary busy={busy} onPress={() => void run(async () => { openSelection(await trip.loadSelection()); router.push('/cabins'); })} />}
     </Section>
+    {!!reservation.vehicle && <Section title="Ma voiture">
+      <Body muted>{trip.parking ? `Place ${trip.parking.spotId}${trip.parking.pending ? ' · en attente de réseau' : ''}` : 'Scannez le QR code de votre place en quittant le garage.'}</Body>
+      <Action title={trip.parking ? 'Retrouver ma voiture' : 'Enregistrer ma place'} secondary onPress={() => router.push('/parking')} />
+    </Section>}
     {!!issue && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 17 }}>{issue}</Text>}
     <Body muted>Données de démonstration. La carte d’embarquement officielle est fournie par votre transporteur.</Body>
   </Page>;
