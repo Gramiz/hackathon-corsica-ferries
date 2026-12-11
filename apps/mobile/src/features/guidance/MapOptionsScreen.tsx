@@ -56,7 +56,10 @@ export default function MapOptionsScreen() {
   const origin = (point: GuideEndpoint) => { map.chooseFrom(point); completePosition(); };
   const label = mode === 'weather' ? 'Météo de la traversée' : mode === 'navigation' ? 'Navigation' : mode === 'service' ? 'Mon service à bord' : mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
   const service = onboardServices.find(item => item.id === id);
+  const servicePlace = service && shipPois.find(place => place.id === service.placeId);
   const poi = shipPois.find(place => place.id === id);
+  // Position connue : la carte montre directement le trajet. Sinon la navigation s'ouvre pour la demander.
+  const goTo = (placeId: string) => { map.chooseTarget({ kind: 'poi', id: placeId }); if (map.from) map.setNavigation('hidden'); returnToMap(); };
   const match = (text: string) => text.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr'));
   const places = shipPois.filter(place => !['access', 'exit'].includes(place.category) && match(place.label));
   const myCabins = trip.view?.cabins ?? [];
@@ -71,8 +74,11 @@ export default function MapOptionsScreen() {
         {!!trip.view && (trip.view.services?.[service.id] ?? 0) > 0 && <Surface>
           <ScanCode seed={`${trip.view.reservation.ref}:${service.id}`} reference={trip.view.reservation.ref} title={service.name} detail="Présentez ce code pour utiliser cette prestation." />
         </Surface>}
+        {servicePlace && <View style={{ gap: 6 }}>
+          <Action title="M’y rendre" onPress={() => goTo(servicePlace.id)} />
+          <Body muted>{servicePlace.label} · pont {servicePlace.deck}</Body>
+        </View>}
         <Body>{service.description}</Body>
-        {service.category === 'wifi' && <Action title="Rejoindre le bureau d’information" onPress={() => { map.chooseTarget({ kind: 'poi', id: 'information' }); returnToMap(); }} />}
         <Body muted>Prestation de démonstration. Les conditions d’utilisation sont à confirmer auprès de l’équipage.</Body>
       </> : mode === 'scan' ? <>
         <Body>Visez le QR code d’un palier. Le scan vous situe sur le plan et recalcule votre trajet.</Body>
