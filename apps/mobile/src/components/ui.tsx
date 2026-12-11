@@ -1,13 +1,16 @@
 import React from 'react';
-import { ActivityIndicator, Platform,Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform,Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { Icon } from './Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColors } from '../theme';
 
-export function Page({ children, withHeader = false, wide = false }: { children: React.ReactNode; withHeader?: boolean; wide?: boolean }) {
+export function Page({ children, withHeader = false, wide = false, onRefresh }: { children: React.ReactNode; withHeader?: boolean; wide?: boolean; onRefresh?: () => Promise<unknown> }) {
   const c = useColors();
-  return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={withHeader ? ['left', 'right'] : ['top', 'left', 'right']}><ScrollView contentInsetAdjustmentBehavior={withHeader ? 'automatic' : 'never'} contentContainerStyle={[s.page,Platform.OS==='web' && { maxWidth: wide ? 1240 : 840,paddingTop: 32,paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">{Platform.OS==='web' && withHeader && <View style={{ flexDirection: 'row',justifyContent: 'space-between',alignItems: 'center',gap: 16 }}><Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={{ minHeight: 44,flexDirection: 'row',gap: 8,alignItems: 'center' }}><Icon name="back" size={18} color={c.primary} /><Body>Retour</Body></Pressable><Pressable accessibilityRole="link" onPress={() => router.navigate('/')} style={{ minHeight: 44,justifyContent: 'center' }}><Text style={{ color: c.ink,fontSize: 17,fontWeight: '700' }}>Corsica Ferries</Text></Pressable></View>}{children}</ScrollView></SafeAreaView>;
+  // Tirer la page vers le bas pour l'actualiser.
+  const [refreshing, setRefreshing] = React.useState(false);
+  const pull = () => { setRefreshing(true); void onRefresh?.().finally(() => setRefreshing(false)); };
+  return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={withHeader ? ['left', 'right'] : ['top', 'left', 'right']}><ScrollView contentInsetAdjustmentBehavior={withHeader ? 'automatic' : 'never'} contentContainerStyle={[s.page,Platform.OS==='web' && { maxWidth: wide ? 1240 : 840,paddingTop: 32,paddingBottom: 48 }]} keyboardShouldPersistTaps="handled" refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={c.primary} /> : undefined}>{Platform.OS==='web' && withHeader && <View style={{ flexDirection: 'row',justifyContent: 'space-between',alignItems: 'center',gap: 16 }}><Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={{ minHeight: 44,flexDirection: 'row',gap: 8,alignItems: 'center' }}><Icon name="back" size={18} color={c.primary} /><Body>Retour</Body></Pressable><Pressable accessibilityRole="link" onPress={() => router.navigate('/')} style={{ minHeight: 44,justifyContent: 'center' }}><Text style={{ color: c.ink,fontSize: 17,fontWeight: '700' }}>Corsica Ferries</Text></Pressable></View>}{children}</ScrollView></SafeAreaView>;
 }
 export function Title({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
   const c = useColors();

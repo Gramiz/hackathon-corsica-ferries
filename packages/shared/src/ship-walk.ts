@@ -5,6 +5,7 @@ import { deckRooms, partitions } from './ship-rooms';
 import { stairCages } from './ship-stairs';
 import type { Opening, Side, StairCage } from './ship-structure';
 import { svgDecks, svgHull } from './svg-decks.generated';
+import { walkGraph } from './walk-graph.generated';
 
 // Trajets à pied réalistes : chaque pont est découpé en une grille de cases de 6 cm du modèle
 // (≈ 28 cm), où murs, cloisons, cabines, locaux, cages d'escaliers et d'ascenseurs, caissons
@@ -224,24 +225,42 @@ class Heap {
     return top;
   }
 }
-const moves = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]] as const;
-/** Distances (en cases, pondérées) depuis `source` ; s'arrête quand tous les `targets` sont atteints. */
+// Les huit voisins : quatre droits puis quatre diagonales.
+const stepI = [1, -1, 0, 0, 1, 1, -1, -1]; const stepJ = [0, 0, 1, -1, 1, -1, 1, -1];
+const stepCost = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
+/**
+ * Distances (en cases, pondérées) depuis `source` ; s'arrête quand tous les `targets` sont atteints.
+ * Boucle volontairement à plat : l'iPhone exécute ce code sans compilation à la volée.
+ */
 function search(grid: Grid, source: number, targets: number[], goal?: number) {
-  const dist = new Float64Array(nx * nz).fill(Infinity); const prev = new Int32Array(nx * nz).fill(-1);
-  const left = new Set(targets); const heap = new Heap();
+  const size = nx * nz; const free = grid.free; const penalty = grid.penalty;
+  const dist = new Float64Array(size).fill(Infinity); const prev = new Int32Array(size).fill(-1);
+  const wanted = new Uint8Array(size); let left = 0;
+  for (const target of targets) if (!wanted[target]) { wanted[target] = 1; left++; }
+  const heap = new Heap();
   const gi = goal !== undefined ? goal % nx : 0; const gj = goal !== undefined ? (goal - gi) / nx : 0;
-  const h = (k: number) => { if (goal === undefined) return 0; const i = k % nx; const j = (k - i) / nx; const dx = Math.abs(i - gi); const dy = Math.abs(j - gj); return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy); };
-  dist[source] = 0; heap.push(source, h(source));
-  const done = new Uint8Array(nx * nz);
-  while (heap.size && left.size) {
-    const k = heap.pop(); if (done[k]) continue; done[k] = 1; left.delete(k);
-    const i = k % nx; const j = (k - i) / nx;
-    for (const [di, dj, step] of moves) {
-      const a = i + di; const b = j + dj; if (a < 0 || a >= nx || b < 0 || b >= nz) continue;
-      const n = index(a, b); if (!grid.free[n] || done[n]) continue;
-      if (di && dj && (!grid.free[index(a, j)] || !grid.free[index(i, b)])) continue;
-      const cost = dist[k]! + step * (1 + grid.penalty[n]!);
-      if (cost < dist[n]!) { dist[n] = cost; prev[n] = k; heap.push(n, cost + h(n)); }
+  const diagonal = Math.SQRT2 - 1;
+  dist[source] = 0; heap.push(source, 0);
+  const done = new Uint8Array(size);
+  while (heap.size && left) {
+    const k = heap.pop(); if (done[k]) continue; done[k] = 1;
+    if (wanted[k]) { wanted[k] = 0; left--; }
+    const i = k % nx; const row = k - i; const base = dist[k]!;
+    for (let m = 0; m < 8; m++) {
+      const a = i + stepI[m]!; if (a < 0 || a >= nx) continue;
+      const nextRow = row + stepJ[m]! * nx; if (nextRow < 0 || nextRow >= size) continue;
+      const n = nextRow + a; if (!free[n] || done[n]) continue;
+      // Pas de diagonale qui coupe un angle.
+      if (m > 3 && (!free[row + a] || !free[nextRow + i])) continue;
+      const cost = base + stepCost[m]! * (1 + penalty[n]!);
+      if (cost >= dist[n]!) continue;
+      dist[n] = cost; prev[n] = k;
+      let estimate = 0;
+      if (goal !== undefined) {
+        const dx = a > gi ? a - gi : gi - a; const j = nextRow / nx; const dy = j > gj ? j - gj : gj - j;
+        estimate = (dx > dy ? dx : dy) + diagonal * (dx > dy ? dy : dx);
+      }
+      heap.push(n, cost + estimate);
     }
   }
   return { dist, prev };
@@ -311,27 +330,38 @@ export const doorPoint = (cage: StairCage): ModelPoint => {
   if (door.side === 'aft') return { x: cage.x0 - out, z: door.at };
   return { x: cage.x1 + out, z: door.at };
 };
+const landingOf = (cage: StairCage, cell: number): Landing => ({ id: cage.id, shaft: cage.shaft, deck: cage.deck, kind: cage.kind, label: cage.label ?? (cage.kind === 'lift' ? 'Ascenseur' : 'Escalier'), cell, point: centreOf(cell) });
 let landingCache: Landing[] | null = null;
 export function landings(): Landing[] {
   if (landingCache) return landingCache;
-  landingCache = stairCages.flatMap(cage => {
-    const grid = gridOf(cage.deck); const k = snap(grid, doorPoint(cage));
-    return k === null ? [] : [{ id: cage.id, shaft: cage.shaft, deck: cage.deck, kind: cage.kind, label: cage.label ?? (cage.kind === 'lift' ? 'Ascenseur' : 'Escalier'), cell: k, point: centreOf(k) }];
-  });
+  const cages = new Map(stairCages.map(cage => [cage.id, cage]));
+  landingCache = walkGraph.landings.map(([id, cell]) => landingOf(cages.get(id)!, cell));
   return landingCache;
 }
 
 const landingWalkCache = new Map<string, Map<string, number>>();
 /** Temps de marche (s) d'un palier vers les autres paliers du même pont. */
 function landingWalks(landing: Landing) {
-  const cached = landingWalkCache.get(landing.id); if (cached) return cached;
-  const others = landings().filter(other => other.deck === landing.deck && other.id !== landing.id);
-  const { dist } = search(gridOf(landing.deck), landing.cell, others.map(other => other.cell));
-  const result = new Map(others.filter(other => Number.isFinite(dist[other.cell]!)).map(other => [other.id, dist[other.cell]! * (cell / unitsPerMetre) / walkingSpeed]));
-  landingWalkCache.set(landing.id, result); return result;
+  let result = landingWalkCache.get(landing.id);
+  if (!result) { result = new Map(walkGraph.walks[landing.id]); landingWalkCache.set(landing.id, result); }
+  return result;
 }
-/** Prépare les grilles et les distances entre paliers (à lancer quand l'appareil est libre). */
-export function warmWalkGraph() { for (const landing of landings()) landingWalks(landing); }
+/** Recalcule la table depuis la géométrie (script de génération et test seulement : lent sur téléphone). */
+export function computeWalkGraph() {
+  const found = stairCages.flatMap(cage => {
+    const k = snap(gridOf(cage.deck), doorPoint(cage));
+    return k === null ? [] : [landingOf(cage, k)];
+  });
+  const walks: Record<string, [string, number][]> = {};
+  for (const landing of found) {
+    const others = found.filter(other => other.deck === landing.deck && other.id !== landing.id);
+    const { dist } = search(gridOf(landing.deck), landing.cell, others.map(other => other.cell));
+    walks[landing.id] = others.filter(other => Number.isFinite(dist[other.cell]!)).map(other => [other.id, dist[other.cell]! * (cell / unitsPerMetre) / walkingSpeed]);
+  }
+  return { landings: found.map(landing => [landing.id, landing.cell] as [string, number]), walks };
+}
+/** Prépare les grilles des ponts à paliers (à lancer quand l'appareil est libre). */
+export function warmWalkGraph() { for (const landing of landings()) gridOf(landing.deck); }
 
 // ---------------------------------------------------------------------------------------------
 // Trajet complet

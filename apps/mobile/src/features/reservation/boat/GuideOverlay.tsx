@@ -1,4 +1,5 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Platform } from 'react-native';
 import * as THREE from 'three';
 import { useFrame, useThree } from './fiber';
 import { toX, toZ } from './boat-view';
@@ -46,6 +47,15 @@ export function GuideOverlay({ data, reduceMotion }: { data: GuideOverlayData; r
     group: new THREE.MeshBasicMaterial({ color: colors.group }),
     free: new THREE.MeshBasicMaterial({ color: colors.free, transparent: true, opacity: .85 }),
   }), []);
+  // Chevrons et pulsations : 20 images/s suffisent sur téléphone. À 60, redessiner tout le navire
+  // occupe le fil JavaScript en continu et fait réagir les boutons avec retard.
+  const invalidate = useThree(state => state.invalidate);
+  const animated = !reduceMotion && (data.route.length > 1 || !!data.here || !!data.target);
+  useEffect(() => {
+    if (!animated) return;
+    const timer = setInterval(() => invalidate(), Platform.OS === 'web' ? 16 : 50);
+    return () => clearInterval(timer);
+  }, [animated, invalidate]);
   // Segments du trajet : un ruban marine en relief, bordé de blanc, avec son ombre portée sur le plancher.
   const segments = useMemo(() => data.route.slice(1).map((point, i) => {
     const a = data.route[i]!; const ax = toX(a.x); const az = toZ(a.y); const bx = toX(point.x); const bz = toZ(point.y);
@@ -78,7 +88,7 @@ function RouteFlow({ route, material, reduceMotion }: { route: { x: number; y: n
     return { points, starts, total: starts[starts.length - 1]! };
   }, [route]);
   const count = Math.max(1, Math.floor(path.total / chevronSpacing));
-  const mesh = useRef<THREE.InstancedMesh>(null); const invalidate = useThree(state => state.invalidate);
+  const mesh = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   useFrame(({ clock }) => {
     const node = mesh.current; if (!node || path.total <= 0) return;
@@ -97,19 +107,17 @@ function RouteFlow({ route, material, reduceMotion }: { route: { x: number; y: n
       dummy.updateMatrix(); node.setMatrixAt(n, dummy.matrix);
     }
     node.instanceMatrix.needsUpdate = true;
-    if (!reduceMotion) invalidate();
   });
   return <instancedMesh key={count} ref={mesh} raycast={noRaycast} args={[chevronGeometry, material, count]} frustumCulled={false} />;
 }
 
 type Materials = Record<'halo' | 'here' | 'white' | 'target' | 'navy', THREE.Material>;
 function HereMarker({ x, z, radius, materials, reduceMotion }: { x: number; z: number; radius: number; materials: Materials; reduceMotion: boolean }) {
-  const halo = useRef<THREE.Mesh>(null); const invalidate = useThree(state => state.invalidate);
+  const halo = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
     if (!halo.current) return;
     const pulse = reduceMotion ? 1 : 1 + Math.sin(clock.elapsedTime * 2.4) * .06;
     halo.current.scale.setScalar(radius * pulse);
-    if (!reduceMotion) invalidate();
   });
   return <group position={[x, ribbonTop + .015, z]}>
     <mesh ref={halo} raycast={noRaycast} geometry={discGeometry} material={materials.halo} scale={radius} />
@@ -121,11 +129,10 @@ const cone = new THREE.ConeGeometry(.16, .42, 20).rotateX(Math.PI);
 const ball = new THREE.SphereGeometry(.2, 24, 16);
 const ring = new THREE.TorusGeometry(.2, .035, 10, 32).rotateX(Math.PI / 2);
 function TargetPin({ x, z, materials, reduceMotion }: { x: number; z: number; materials: Materials; reduceMotion: boolean }) {
-  const pin = useRef<THREE.Group>(null); const invalidate = useThree(state => state.invalidate);
+  const pin = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (!pin.current) return;
     pin.current.position.y = .52 + (reduceMotion ? 0 : Math.sin(clock.elapsedTime * 2) * .05);
-    if (!reduceMotion) invalidate();
   });
   return <group position={[x, 0, z]}>
     <mesh raycast={noRaycast} geometry={discGeometry} material={materials.navy} scale={.16} position={[0, ribbonTop + .01, 0]} />

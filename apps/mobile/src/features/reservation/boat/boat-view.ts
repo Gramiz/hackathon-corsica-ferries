@@ -46,10 +46,28 @@ export function anchorView(view: BoatView, anchor: { x: number; z: number }, x: 
   view.panZ = clamp(view.panZ + anchor.z - next.z, -3.3, 3.3);
 }
 
-/** One touch pans; a two-touch distance changes zoom without changing orientation. */
-export function applyBoatGesture(start: BoatView, anchor: { x: number; z: number }, startDistance: number, point: { x: number; y: number; distance: number }, viewport: MapViewport): BoatView {
+/**
+ * Does the map take this move away from its tap targets? Two fingers: always.
+ * One finger: after a small slop, unless it started on the left back-swipe edge.
+ * The start is moveX - dx: PanResponder leaves x0 at 0 until the gesture is granted.
+ */
+export function claimsMapGesture(g: { numberActiveTouches: number; moveX: number; dx: number; dy: number }) {
+  return g.numberActiveTouches > 1 || (g.moveX - g.dx > 24 && Math.hypot(g.dx, g.dy) > 6);
+}
+
+// Torsion minimale avant de tourner : un simple pincement ne doit pas faire pivoter le navire.
+const twistSlop = .09;
+/**
+ * One touch pans. Two touches also zoom with their spread and turn the ship with their twist
+ * (screen angle, clockwise), always around the point under the fingers.
+ */
+export function applyBoatGesture(start: BoatView, anchor: { x: number; z: number }, startDistance: number, point: { x: number; y: number; distance: number; angle?: number }, viewport: MapViewport, startAngle = 0): BoatView {
   const next = { ...start };
-  if (point.distance > 0 && startDistance > 10) next.zoom = clamp(start.zoom * point.distance / startDistance, minZoom, maxZoom);
+  if (point.distance > 0 && startDistance > 10) {
+    next.zoom = clamp(start.zoom * point.distance / startDistance, minZoom, maxZoom);
+    const twist = angleDelta((point.angle ?? startAngle) - startAngle);
+    next.yaw = start.yaw + Math.sign(twist) * Math.max(0, Math.abs(twist) - twistSlop);
+  }
   anchorView(next, anchor, point.x, point.y, viewport);
   return next;
 }

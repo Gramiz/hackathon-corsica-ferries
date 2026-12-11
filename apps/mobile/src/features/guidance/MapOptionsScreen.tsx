@@ -1,23 +1,44 @@
-import React, { useRef, useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { onboardServices, anchorEndpoint, anchors, cabins, parseScan, resolveTarget, shipDecks, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
+import { onboardServices, anchorEndpoint, anchors, cabins, parseScan, resolveTarget, shipPois, type GuideEndpoint, type GuideTarget } from '@corsica/shared';
 import { useNativeMap } from '../../lib/native-map-context';
 import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
-import { Action, Body, Section } from '../../components/ui';
+import { Action, Body, Section, Surface } from '../../components/ui';
+import { ScanCode } from '../../components/ScanCode';
 import { Icon } from '../../components/Icon';
 import { NavigationContent, RouteDetails } from './NavigationPanel';
 
+// Barre de titre et poignée de la feuille, au-dessus du contenu.
+const sheetHeader = 48;
+const navigationPeek = .46;
 export default function MapOptionsScreen() {
   const { mode = 'destination', id, returnTo } = useLocalSearchParams<{ mode?: string; id?: string; returnTo?: string }>();
   const map = useNativeMap(); const trip = useTrip(); const c = useColors();
   const [query, setQuery] = useState(''); const [code, setCode] = useState(''); const [issue, setIssue] = useState('');
   const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);
+  // Hauteur d'ouverture de la navigation : jusqu'à la flèche, en fraction de la plus grande feuille.
+  const { height } = useWindowDimensions(); const inset = useSafeAreaInsets();
+  const [peek, setPeek] = useState(navigationPeek);
+  const [expand, setExpand] = useState(false);
+  const measurePeek = (bottom: number) => {
+    const fraction = (bottom + sheetHeader) / Math.max(1, height - inset.top - inset.bottom - 10);
+    setPeek(Math.round(Math.min(.9, Math.max(.3, fraction)) * 100) / 100);
+  };
   const close = () => router.back();
+  // Depuis le bouton de la carte, la caméra s'ouvre directement : on demande l'accès sans écran intermédiaire.
+  useEffect(() => {
+    if (returnTo === 'map' && mode === 'scan' && permission && !permission.granted && permission.canAskAgain) void requestPermission();
+  }, [returnTo, mode, permission?.granted]);
+  // La flèche agrandit la navigation ; on retrouve la hauteur d'ouverture après un sous-écran.
+  useEffect(() => { if (mode !== 'navigation') setExpand(false); }, [mode]);
   const completePosition = () => {
+    // Recalage depuis la carte : on y revient, sans rouvrir la navigation.
+    if (returnTo === 'map') { map.setNavigation('hidden'); returnToMap(); return; }
     if (returnTo === 'navigation') { map.setNavigation('hidden'); setQuery(''); router.setParams({ mode: 'navigation', returnTo: '' }); }
     else { map.setNavigation('expanded'); returnToMap(); }
   };
@@ -34,7 +55,7 @@ export default function MapOptionsScreen() {
     completePosition();
   };
   const origin = (point: GuideEndpoint) => { map.chooseFrom(point); completePosition(); };
-  const label = mode === 'navigation' ? 'Navigation' : mode === 'service' ? 'Mon service à bord' : mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'decks' ? 'Choisir un pont' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
+  const label = mode === 'navigation' ? 'Navigation' : mode === 'service' ? 'Mon service à bord' : mode === 'origin' ? 'Où êtes-vous ?' : mode === 'scan' ? 'Scanner un repère' : mode === 'route' ? 'Votre itinéraire' : mode === 'place' ? 'À bord' : 'Votre destination';
   const service = onboardServices.find(item => item.id === id);
   const poi = shipPois.find(place => place.id === id);
   const match = (text: string) => text.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr'));
@@ -42,11 +63,14 @@ export default function MapOptionsScreen() {
   const myCabins = trip.view?.cabins ?? [];
   const row = (key: string, title: string, detail: string, onPress: () => void, selected = false) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [s.row, { borderColor: c.line, opacity: pressed ? .6 : 1 }]}><View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.ink, fontSize: 17, fontWeight: '500' }}>{title}</Text><Text style={{ color: c.secondary, fontSize: 15 }}>{detail}</Text></View><Icon name={selected ? 'check' : 'chevron'} color={c.primary} size={18} /></Pressable>;
   return <>
-    <Stack.Screen options={{ title: label, headerLeft: returnTo === 'navigation' && mode !== 'navigation' ? () => <Pressable accessibilityRole="button" accessibilityLabel="Retour à la navigation" onPress={() => { setQuery(''); router.setParams({ mode: 'navigation', returnTo: '' }); }} style={{ minWidth: 48, minHeight: 44, justifyContent: 'center' }}><Icon name="back" color={c.primary} /></Pressable> : undefined, headerRight: () => <Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}><Text style={{ color: c.primary, fontSize: 17, fontWeight: '600' }}>Fermer</Text></Pressable> }} />
+    <Stack.Screen options={{ title: label, sheetAllowedDetents: mode !== 'navigation' ? [.65, 1] : expand ? [1] : [peek, 1], headerLeft: returnTo === 'navigation' && mode !== 'navigation' ? () => <Pressable accessibilityRole="button" accessibilityLabel="Retour à la navigation" onPress={() => { setQuery(''); router.setParams({ mode: 'navigation', returnTo: '' }); }} style={{ minWidth: 48, minHeight: 44, justifyContent: 'center' }}><Icon name="back" color={c.primary} /></Pressable> : undefined, headerRight: () => <Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, minWidth: 60, justifyContent: 'center' }}><Text style={{ color: c.primary, fontSize: 17, fontWeight: '600' }}>Fermer</Text></Pressable> }} />
     <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: c.background }} contentContainerStyle={{ padding: 20, paddingBottom: 60, gap: 16 }}>
-      {mode === 'navigation' ? <NavigationContent onChoose={next => { done.current = false; setIssue(''); setCode(''); setQuery(''); router.setParams({ mode: next, returnTo: 'navigation' }); }} onShowMap={close} /> : mode === 'service' && service ? <>
+      {mode === 'navigation' ? <NavigationContent onChoose={next => { done.current = false; setIssue(''); setCode(''); setQuery(''); router.setParams({ mode: next, returnTo: 'navigation' }); }} onShowMap={close} onPeek={measurePeek} onMore={() => setExpand(true)} expanded={expand} /> : mode === 'service' && service ? <>
         <Text accessibilityRole="header" style={{ color: c.ink, fontSize: 26, fontWeight: '700' }}>{service.name}</Text>
         <Body>Quantité enregistrée : {trip.view?.services?.[service.id] ?? 0}</Body>
+        {!!trip.view && (trip.view.services?.[service.id] ?? 0) > 0 && <Surface>
+          <ScanCode seed={`${trip.view.reservation.ref}:${service.id}`} reference={trip.view.reservation.ref} title={service.name} detail="Présentez ce code pour utiliser cette prestation." />
+        </Surface>}
         <Body>{service.description}</Body>
         {service.category === 'wifi' && <Action title="Rejoindre le bureau d’information" onPress={() => { map.chooseTarget({ kind: 'poi', id: 'information' }); returnToMap(); }} />}
         <Body muted>Prestation de démonstration. Les conditions d’utilisation sont à confirmer auprès de l’équipage.</Body>
@@ -58,8 +82,7 @@ export default function MapOptionsScreen() {
         <TextInput value={code} onChangeText={value => { setCode(value); setIssue(''); }} accessibilityLabel="Code du repère" placeholder="R-7-AV" placeholderTextColor={c.secondary} autoCapitalize="characters" autoCorrect={false} returnKeyType="go" onSubmitEditing={() => scanned(code)} style={[s.input, { backgroundColor: c.surface, color: c.ink, borderColor: c.line }]} />
         <Action title="Me situer avec ce code" disabled={!code.trim()} onPress={() => scanned(code)} />
         {!!issue && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 17 }}>{issue}</Text>}
-      </> : mode === 'decks' ? [...shipDecks].reverse().map(deck => row(deck.id, `${deck.level < 4 ? 'Garage' : 'Pont'} ${deck.id}`, deck.label, () => { map.setDeck(deck.id); close(); }, map.deck === deck.id))
-        : mode === 'place' && poi ? <>
+      </> : mode === 'place' && poi ? <>
           <Text accessibilityRole="header" style={{ color: c.ink, fontSize: 28, fontWeight: '700' }}>{poi.label}</Text>
           <Body muted>Pont {poi.deck}</Body><Body>{poi.detail}</Body>
           <Action title="M’y rendre" onPress={() => { map.chooseTarget({ kind: 'poi', id: poi.id }); returnToMap(); }} />

@@ -11,7 +11,7 @@ import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
 import { Action, Body } from '../../components/ui';
 import { Icon } from '../../components/Icon';
-import { DeckButton } from '../../components/DeckButton';
+import { DeckPicker } from '../../components/DeckPicker';
 import { Panel, RoundButton } from './components';
 import { initialBoatView, maxZoom, minZoom, planTilt, toX, toZ, type BoatView } from './boat/boat-view';
 import { shipPois } from './boat/ship-pois';
@@ -29,7 +29,7 @@ class SceneBoundary extends Component<{ children: React.ReactNode; onFallback: (
 }
 export default function CabinSelectionScreen({ onComplete, onCancel }: { onComplete?: (result: CabinSelectionResult) => void; onCancel?: () => void } = {}) {
   const c = useColors(); const dark = useColorScheme() === 'dark'; const inset = useSafeAreaInsets();
-  const { width }=useWindowDimensions(); const desktop=Platform.OS==='web' && width>=1000;
+  const { width, height }=useWindowDimensions(); const desktop=Platform.OS==='web' && width>=1000;
   const defaultCamera = desktop ? { ...defaultView,yaw: -.45 } : defaultView;
   const { state, error, loading, group, refresh } = useBoat();
   const { sailing, search, selected, setSelected,selectionContext,acceptSelection } = useReservation();
@@ -37,7 +37,8 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   const [deckId, setDeckId] = useState<ShipDeckId>('5');
   const [view, setView] = useState<BoatView>(() => ({ ...defaultCamera }));
   const [list, setList] = useState(false);
-  const [panel, setPanel] = useState<'decks' | 'filters' | 'group' | 'places' | null>(null);
+  const [panel, setPanel] = useState<'filters' | 'group' | 'places' | null>(null);
+  const [decksOpen, setDecksOpen] = useState(false);
   const [focusedPoi, setFocusedPoi] = useState<string | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const lastCabinDeck = useRef<ShipDeckId>('5');
@@ -158,6 +159,7 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
   if (!sailing) return <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 20, backgroundColor: c.background }}><Body>Ouvrez d’abord votre billet.</Body><Action title="Retour à mon billet" onPress={goHome} /></View>;
   const scenePadding = { top: inset.top+10+headerHeight+12,bottom: desktop ? 40 : (current ? dockHeights.cabin : poi ? dockHeights.poi : dockHeights.overview+Math.max(inset.bottom,16)+16)+76,fitBottom: desktop ? 40 : Math.max(inset.bottom,16)+120,right: desktop ? 425 : 0 };
   const bottom = current ? Math.max(inset.bottom,16) + 10 : Math.max(inset.bottom,16) + 16;
+  const deckBottom = Math.max(inset.bottom, 16) + (current ? dockHeights.cabin : poi ? dockHeights.poi : dockHeights.overview) + 28;
   return <View style={{ flex: 1, backgroundColor: dark ? '#101F2A' : '#E5EFF0' }}>
     <StatusBar style={dark ? 'light' : 'dark'} />
     {list ? <CabinList cabins={onDeck} occupied={occupied} compatible={allowedIds} selected={selected} top={scenePadding.top} bottom={scenePadding.bottom} onInspect={pick} onToggle={toggleCabin} /> : <SceneBoundary onFallback={() => setList(true)}><Suspense fallback={<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}><ActivityIndicator color={c.primary} /><Body>Préparation du bateau…</Body></View>}><Scene deckId={deckId} cabins={cabins} occupied={occupiedList} selected={selected} compatible={compatibleIds} view={view} onView={setView} onSelect={pick} dark={dark} night exploded={exploded} selectedPoi={focusedPoi} onSelectPoi={locatePoi} padding={scenePadding} reduceMotion={reduceMotion} /></Suspense></SceneBoundary>}
@@ -172,9 +174,8 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
     {!list && <>
       <View style={{ position: 'absolute', right: desktop ? 436 : 16, top: '40%', gap: 8 }}><RoundButton icon="plus" label="Zoomer" disabled={view.zoom >= maxZoom} onPress={() => setView(v => ({ ...v, zoom: Math.min(maxZoom,v.zoom*1.3) }))} /><RoundButton icon="minus" label="Dézoomer" disabled={view.zoom <= minZoom} onPress={() => setView(v => ({ ...v, zoom: Math.max(minZoom,v.zoom/1.3) }))} /><RoundButton icon="compass" label="Recentrer, avant du bateau en haut" onPress={() => setView(v => ({ ...defaultCamera, tilt: v.tilt }))} /></View>
     </>}
-    <View style={{ position: 'absolute', left: 20, bottom: Math.max(inset.bottom, 16) + (current ? dockHeights.cabin : poi ? dockHeights.poi : dockHeights.overview) + 28 }}><DeckButton deck={deckId} onPress={() => setPanel('decks')} /></View>
     {!current && !poi && <View onLayout={event => measureDock('overview',event.nativeEvent.layout.height)} style={{ position: 'absolute', bottom: desktop ? 24 : bottom,left: desktop ? undefined : 20,right: desktop ? 24 : 20,width: desktop ? 380 : undefined,gap: 12 }}>
-      <View style={{ alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 9, backgroundColor: c.surface, borderRadius: 10 }}><Text style={{ color: c.secondary, fontSize: 12 }}>{deck.cabins ? `${planCabins.length} cabines · prix en € au zoom` : deck.label}</Text>{!list && <Text style={{ color: c.secondary, fontSize: 12, marginTop: 4 }}>{desktop ? 'Glisser : déplacer · molette : zoomer · clic droit : tourner' : '1 doigt : déplacer · 2 doigts : zoomer'}</Text>}<Text style={{ color: c.secondary, fontSize: 11, marginTop: 4 }}>Libre · Prise · Sélection jaune · démo</Text></View>
+      <View style={{ alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 9, backgroundColor: c.surface, borderRadius: 10 }}><Text style={{ color: c.secondary, fontSize: 12 }}>{deck.cabins ? `${planCabins.length} cabines · prix en € au zoom` : deck.label}</Text>{!list && <Text style={{ color: c.secondary, fontSize: 12, marginTop: 4 }}>{desktop ? 'Glisser : déplacer · molette : zoomer · clic droit : tourner' : '1 doigt : déplacer · 2 doigts : zoomer, tourner'}</Text>}<Text style={{ color: c.secondary, fontSize: 11, marginTop: 4 }}>Libre · Prise · Sélection jaune · démo</Text></View>
       {!!message && <Text accessibilityLiveRegion="polite" style={{ backgroundColor: c.surface, padding: 14, borderRadius: 12, color: c.ink, fontSize: 14 }}>{message}</Text>}
       {!deck.cabins && !selected.length ? <Action title="Choisir une cabine" onPress={returnToCabins} /> : selected.length ? <View style={{ backgroundColor: c.surface, borderRadius: 18, padding: 16, gap: 12 }}><Body>{selected.length} cabine{selected.length > 1 ? 's' : ''} sélectionnée{selected.length > 1 ? 's' : ''}</Body><Action title={selectionContext ? 'Valider ces cabines' : 'Continuer'} disabled={readOnly || !enough || !!error || !state || validating} onPress={() => void continueSelection()} /></View> : <Pressable accessibilityRole="button" onPress={() => setPanel('group')} style={{ backgroundColor: c.surface, padding: 18, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Icon name="people" color={c.primary} /><View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.ink, fontSize: 16, fontWeight: '700' }}>Voyager ensemble</Text><Text style={{ color: c.secondary, fontSize: 13 }}>Trouver des cabines proches</Text></View><Icon name="chevron" size={16} color={c.secondary} /></Pressable>}
     </View>}
@@ -185,9 +186,10 @@ export default function CabinSelectionScreen({ onComplete, onCancel }: { onCompl
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><Pressable accessibilityRole="button" onPress={() => setPanel('places')} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.primary, fontSize: 15, fontWeight: '600' }}>Autres lieux</Text></Pressable><Pressable accessibilityRole="button" onPress={returnToCabins} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.primary, fontSize: 15, fontWeight: '600' }}>Revenir aux cabines</Text></Pressable></View>
     </View>}
     {current && <CabinDetails cabin={current} selected={selected.includes(current.id)} taken={occupied.has(current.id)} compatible={allowedIds.has(current.id)} selectedCabins={selectedCabins} total={total} enough={enough} ready={!readOnly && !!state && !error && !loading && !validating} needsAdapted={needsAdapted} desktop={desktop} bottom={desktop ? 18 : Math.max(inset.bottom,16)+8} onClose={() => setFocused(null)} onToggle={() => toggleCabin(current.id)} onInspect={pick} onGroup={() => setPanel('group')} onContinue={() => void continueSelection()} onLayout={event => measureDock('cabin',event.nativeEvent.layout.height)} />}
-    <Panel title={panel === 'places' ? 'À bord du Mega Serena' : panel === 'decks' ? 'Les ponts du bateau' : panel === 'filters' ? 'Options du plan' : 'Voyager ensemble'} visible={!!panel} onClose={() => setPanel(null)}>
+    {decksOpen && <Pressable accessibilityRole="button" accessibilityLabel="Fermer la liste des ponts" onPress={() => setDecksOpen(false)} style={StyleSheet.absoluteFill} />}
+    <View style={{ position: 'absolute', left: 20, bottom: deckBottom }}><DeckPicker deck={deckId} open={decksOpen} onOpenChange={setDecksOpen} onChange={id => changeDeck(shipDecks.findIndex(item => item.id === id))} maxListHeight={height - deckBottom - scenePadding.top - 60} /></View>
+    <Panel title={panel === 'places' ? 'À bord du Mega Serena' : panel === 'filters' ? 'Options du plan' : 'Voyager ensemble'} visible={!!panel} onClose={() => setPanel(null)}>
       {panel === 'places' && <ShipPlacesList onChoose={locatePoi} />}
-      {panel === 'decks' && [...shipDecks].reverse().map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === deckId }} onPress={() => { changeDeck(shipDecks.findIndex(d => d.id === item.id)); setPanel(null); }} style={{ minHeight: 60, flexDirection: 'row', gap: 16, alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.line }}><Text style={{ color: c.ink, fontSize: 20, fontWeight: '700', width: 40 }}>{item.id}</Text><View style={{ flex: 1 }}><Body>{item.label}</Body>{item.cabins && <Text style={{ color: c.secondary, fontSize: 12 }}>{cabins.filter(c => String(c.deck) === item.id).length} cabines</Text>}</View>{item.id === deckId && <Icon name="check" color={c.primary} />}</Pressable>)}
       {panel === 'filters' && <>
         <Action title={list ? 'Afficher le bateau en 3D' : planView ? 'Afficher le bateau en 3D' : 'Afficher le plan 2D'} secondary onPress={() => { setList(false); setView(previous => ({ ...previous, tilt: list || planView ? initialBoatView.tilt : planTilt })); setPanel(null); }} />
         <Action title="Services et lieux à bord" secondary onPress={() => setPanel('places')} />

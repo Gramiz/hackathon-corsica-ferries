@@ -5,7 +5,7 @@ import { isLiveryReady } from './livery-textures';
 import { MapCamera,Vessel } from './BoatContents';
 import * as THREE from 'three';
 import { shipDecks } from '@corsica/shared';
-import { applyBoatGesture, deckHeight, nightDeckHeight, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
+import { applyBoatGesture, claimsMapGesture, deckHeight, nightDeckHeight, normalizeBoatView, pointOnDeck, type MapViewport, type SceneMotion } from './boat-view';
 type Props = import('./scene-types').BoatSceneProps;
 function touchSample(event: GestureResponderEvent) {
   // Identifier order remains stable when a second finger lands or leaves.
@@ -16,6 +16,7 @@ function touchSample(event: GestureResponderEvent) {
     x: a ? b ? (a.pageX + b.pageX) / 2 : a.pageX : 0,
     y: a ? b ? (a.pageY + b.pageY) / 2 : a.pageY : 0,
     distance: a && b ? Math.hypot(b.pageX - a.pageX,b.pageY - a.pageY) : 0,
+    angle: a && b ? Math.atan2(b.pageY - a.pageY,b.pageX - a.pageX) : 0,
   };
 }
 export const BoatScene = memo(function BoatScene(props: Props) {
@@ -26,7 +27,7 @@ export const BoatScene = memo(function BoatScene(props: Props) {
   viewport.current.top = props.padding.top; viewport.current.bottom = props.padding.bottom;
   viewport.current.fitBottom = props.padding.fitBottom;
   const motion = useRef<SceneMotion>({ view: normalizeBoatView(props.view), display: normalizeBoatView(props.view), moving: false, blockTapUntil: 0 });
-  const gesture = useRef({ signature: '', distance: 0, view: props.view, anchor: { x: 0, z: 0 } });
+  const gesture = useRef({ signature: '', distance: 0, angle: 0, view: props.view, anchor: { x: 0, z: 0 } });
   useLayoutEffect(() => {
     motion.current.view = normalizeBoatView(props.view); motion.current.requestFrame?.();
   }, [props.view, props.deckId, props.exploded, props.padding.top, props.padding.bottom,props.padding.fitBottom]);
@@ -46,7 +47,7 @@ export const BoatScene = memo(function BoatScene(props: Props) {
       live.current.onView({ ...motion.current.view });
     }
     return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => g.numberActiveTouches > 1 || (g.x0 > 24 && Math.hypot(g.dx,g.dy) > 6),
+      onMoveShouldSetPanResponderCapture: (_, g) => claimsMapGesture(g),
       onPanResponderGrant: event => {
         // Interrupt a button transition from the camera's actual visible pose.
         Object.assign(motion.current.view, motion.current.display);
@@ -57,8 +58,8 @@ export const BoatScene = memo(function BoatScene(props: Props) {
         const sample = touchSample(event); const start = gesture.current;
         if (sample.signature !== start.signature) { rebase(event); return; }
         Object.assign(motion.current.view, applyBoatGesture(start.view, start.anchor, start.distance, {
-          x: sample.x - origin.current.x, y: sample.y - origin.current.y, distance: sample.distance,
-        }, viewport.current));
+          x: sample.x - origin.current.x, y: sample.y - origin.current.y, distance: sample.distance, angle: sample.angle,
+        }, viewport.current, start.angle));
         motion.current.requestFrame?.();
       },
       onPanResponderEnd: event => { if (event.nativeEvent.touches.length) rebase(event); },

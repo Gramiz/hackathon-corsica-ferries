@@ -7,6 +7,7 @@ import { useTrip } from '../../lib/trip-context';
 import { useColors } from '../../theme';
 import { Action, Body } from '../../components/ui';
 import { Icon, type IconName } from '../../components/Icon';
+import { tapHaptic } from '../../lib/native-feedback';
 
 export const openMapOptions = (mode: string, id?: string) => router.push({ pathname: '/map-options', params: { mode, ...(id ? { id } : {}) } });
 
@@ -38,18 +39,27 @@ function ConfirmStep() {
   return map.current && map.tracker.status !== 'arrived' ? <Action title={map.current.transfer ? `Je suis au ${deckLabel(map.current.transfer.toLevel)}` : 'Je suis arrivé à destination'} onPress={map.nextStep} /> : null;
 }
 
-/** Rendered inside the same system sheet as service details. */
-export function NavigationContent({ onChoose, onShowMap }: { onChoose: (mode: string) => void; onShowMap: () => void }) {
+/**
+ * Rendered inside the same system sheet as service details. The sheet opens down to the chevron:
+ * `onPeek` reports that height, `onMore` opens the sheet fully to show the rest.
+ */
+export function NavigationContent({ onChoose, onShowMap, onPeek, onMore, expanded }: { expanded: boolean; onChoose: (mode: string) => void; onShowMap: () => void; onPeek: (bottom: number) => void; onMore: () => void }) {
   const map = useNativeMap(); const c = useColors();
   const placeRow = (icon: IconName, label: string, value: string, mode: string) => <Pressable accessibilityRole="button" accessibilityLabel={`${label} : ${value}. Modifier`} onPress={() => onChoose(mode)} style={({ pressed }) => [s.row, { opacity: pressed ? .65 : 1 }]}>
     <Icon name={icon} color={c.primary} /><View style={{ flex: 1, gap: 3 }}><Text style={{ color: c.secondary, fontSize: 13 }}>{label}</Text><Body>{value}</Body></View><Icon name="chevron" color={c.secondary} size={16} />
   </Pressable>;
   return <>
-    {placeRow('pin', 'Départ', map.from?.label ?? 'Où êtes-vous ?', 'origin')}
-    {placeRow('compass', 'Destination', map.end?.label ?? 'Où voulez-vous aller ?', 'destination')}
-    {!map.from && <><Action title="Scanner un QR code pour me situer" onPress={() => onChoose('scan')} /><Body muted>Ou choisissez votre position en touchant le départ.</Body></>}
-    {map.route && <Action title="Voir le trajet sur la carte" onPress={onShowMap} />}
-    <Body muted>Un doigt déplace la carte ; deux doigts pincent pour zoomer.</Body>
+    <View style={{ gap: 16 }} onLayout={event => onPeek(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
+      {placeRow('pin', 'Départ', map.from?.label ?? 'Où êtes-vous ?', 'origin')}
+      {placeRow('compass', 'Destination', map.end?.label ?? 'Où voulez-vous aller ?', 'destination')}
+      {!map.from && <Action title="Scanner un QR code pour me situer" onPress={() => onChoose('scan')} />}
+      {map.route && <Action title="Voir le trajet sur la carte" onPress={() => { tapHaptic(); onShowMap(); }} />}
+      {!expanded && <Pressable accessibilityRole="button" accessibilityLabel="Voir la suite" onPress={onMore} style={({ pressed }) => ({ minHeight: 32, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .5 : 1 })}>
+        <Icon name="down" color={c.secondary} size={22} />
+      </Pressable>}
+    </View>
+    {!map.from && <Body muted>Ou choisissez votre position en touchant le départ.</Body>}
+    <Body muted>Un doigt déplace la carte ; deux doigts zooment et tournent le navire.</Body>
     <RouteDetails />
   </>;
 }
