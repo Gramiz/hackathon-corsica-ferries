@@ -23,7 +23,7 @@ const tubular = 480, radial = 6;
 // Vu de l'extérieur, les ponts garages (sous le pont 4, dans la coque jaune) ne se voient pas :
 // ils ne sont pas dessinés. Le modèle ne bouge pas en lui-même : ses matrices sont figées.
 let shipModel: THREE.Group | null = null;
-function ship() {
+export function ship() {
   if (shipModel) return shipModel;
   const model = createNightVesselModel();
   for (const child of model.children) if (typeof child.userData.deckLevel === 'number' && child.userData.deckLevel < 4) child.visible = false;

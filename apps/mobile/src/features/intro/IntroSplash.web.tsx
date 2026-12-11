@@ -1,44 +1,78 @@
-import React, { useEffect, useState } from 'react';
-import { introShouldPlay, markIntroDone } from './intro-state';
+import React, { useEffect, useRef, useState } from 'react';
+import { useTrip } from '../../lib/trip-context';
+import { introShouldPlay, markIntroDone, runIntroPreloads } from './intro-state';
 import './intro.css';
 
-// Animation d'entrée sur le site : le navire traverse la mer sous le logo, puis l'écran s'efface.
-// Jouée à chaque chargement complet de la page d'accueil (arrivée sur le site, rafraîchissement),
-// jamais quand on revient à l'accueil depuis une autre page de l'appli : le composant est monté
-// une seule fois par chargement, la navigation interne ne le rejoue pas.
+// Écran d'entrée sur le site, en deux temps :
+// 1. « Démarrer » : logo et bouton. Pendant que le visiteur le lit, on prépare le navire 3D.
+// 2. Au clic, le navire traverse la mer pendant que le voyage se charge (barre de chargement) ;
+//    l'écran s'efface quand l'animation est finie ET le voyage chargé (8 s au plus).
+// Jouée à chaque chargement complet de la page d'accueil, jamais lors de la navigation interne.
 // Passable d'un clic ou d'une touche, absente si l'utilisateur a demandé de réduire les animations.
-const duration = 2600;
+const duration = 2600, maxWait = 8000;
+type Phase = 'ready' | 'playing' | 'leaving' | 'hidden';
 
 /** Conservé pour « Nouvelle session » : le retour à l'accueil par rechargement rejoue déjà l'animation. */
 export function resetIntro() { /* rien à effacer */ }
 
 export function IntroSplash() {
-  const [phase, setPhase] = useState<'hidden' | 'playing' | 'leaving'>(() => introShouldPlay() ? 'playing' : 'hidden');
+  const [phase, setPhase] = useState<Phase>(() => introShouldPlay() ? 'ready' : 'hidden');
+  const { view, loading, error } = useTrip();
+  const loaded = !!view || !!error || !loading;
+  const [sailed, setSailed] = useState(false);
+  const start = useRef<HTMLButtonElement>(null);
+
+  // Écran « Démarrer » : préparation en tâche de fond, quand le navigateur est libre.
+  useEffect(() => {
+    if (phase !== 'ready') return;
+    start.current?.focus();
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    const timer = setTimeout(() => { if (idle) idle(runIntroPreloads, { timeout: 1500 }); else runIntroPreloads(); }, 400);
+    return () => clearTimeout(timer);
+  }, [phase]);
+
   useEffect(() => {
     // L'accueil monte ses cartes une fois l'écran d'entrée complètement parti.
     if (phase === 'hidden') { markIntroDone(); return; }
-    if (phase === 'playing') { const timer = setTimeout(() => setPhase('leaving'), duration); return () => clearTimeout(timer); }
-    const timer = setTimeout(() => setPhase('hidden'), 650); return () => clearTimeout(timer);
+    if (phase === 'playing') {
+      const sail = setTimeout(() => setSailed(true), duration);
+      const limit = setTimeout(() => setPhase('leaving'), maxWait);
+      return () => { clearTimeout(sail); clearTimeout(limit); };
+    }
+    if (phase === 'leaving') { const timer = setTimeout(() => setPhase('hidden'), 650); return () => clearTimeout(timer); }
   }, [phase]);
+  // Fin de la traversée et voyage chargé : on laisse place à l'accueil (petit temps pour voir la barre pleine).
+  useEffect(() => {
+    if (phase !== 'playing' || !sailed || !loaded) return;
+    const timer = setTimeout(() => setPhase('leaving'), 250); return () => clearTimeout(timer);
+  }, [phase, sailed, loaded]);
   useEffect(() => {
     if (phase !== 'playing') return;
     const skip = () => setPhase('leaving');
     window.addEventListener('keydown', skip);
     return () => window.removeEventListener('keydown', skip);
   }, [phase]);
+
   if (phase === 'hidden') return null;
-  return <div className={`intro ${phase === 'leaving' ? 'intro--leaving' : ''}`} role="presentation" onClick={() => setPhase('leaving')}>
+  const ready = phase === 'ready';
+  return <div className={`intro intro--${phase}`} role={ready ? 'dialog' : 'presentation'} aria-label={ready ? 'Bienvenue sur Corsica Ferries' : undefined}
+    onClick={ready ? undefined : () => setPhase('leaving')}>
     <div className="intro-sun" aria-hidden="true" />
     <div className="intro-brand">
       <h1 className="intro-logo"><img src="/images/logo-corsica-ferries-detoure.png" alt="Corsica Ferries" width={526} height={157} /></h1>
       <p className="intro-tagline">Bienvenue à bord</p>
+      {ready ? <button ref={start} type="button" className="intro-start" onClick={() => setPhase('playing')}>Démarrer l’enregistrement</button>
+        : <div className={`intro-progress ${loaded && sailed ? 'intro-progress--done' : ''}`} role="status" aria-live="polite">
+          <span className="intro-progress-bar" aria-hidden="true"><span /></span>
+          <span className="intro-progress-label">{loaded && sailed ? '\u00a0' : 'Chargement de votre voyage…'}</span>
+        </div>}
     </div>
     <div className="intro-sea" aria-hidden="true">
-      <MegaSerena />
+      {!ready && <MegaSerena />}
       <svg className="intro-wave intro-wave--back" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M 0 30 Q 75 10 150 30 T 300 30 T 450 30 T 600 30 T 750 30 T 900 30 T 1050 30 T 1200 30 V 60 H 0 Z" /></svg>
       <svg className="intro-wave intro-wave--front" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M 0 30 Q 75 50 150 30 T 300 30 T 450 30 T 600 30 T 750 30 T 900 30 T 1050 30 T 1200 30 V 60 H 0 Z" /></svg>
     </div>
-    <span className="intro-skip">Toucher pour passer</span>
+    {!ready && <span className="intro-skip">Toucher pour passer</span>}
   </div>;
 }
 
