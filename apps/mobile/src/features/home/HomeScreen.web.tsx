@@ -6,6 +6,8 @@ import { useTrip } from '../../lib/trip-context';
 import { useReservation } from '../../lib/reservation-context';
 import { MarineWeatherCard } from '../weather/MarineWeatherCard';
 import { ServicesCard } from '../services/ServicesCard';
+import { VoyageRouteCard } from '../voyage/VoyageRouteCard';
+import { useIntroDone } from '../intro/intro-state';
 import { checkInKey, type CheckInSummary } from '../checkin/CheckedInScreen.web';
 import './home.css';
 
@@ -14,6 +16,8 @@ const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? '
 export default function HomeScreen() {
   const trip = useTrip();
   const { view, loading, error, recorded } = trip;
+  // Les cartes (dont la carte 3D et la météo) ne sont montées qu'après l'animation d'entrée.
+  const introDone = useIntroDone();
   // La confirmation doit être visible : au retour sur l'accueil, on remonte en haut de la page.
   useFocusEffect(useCallback(() => {
     if (!recorded) return;
@@ -42,18 +46,26 @@ export default function HomeScreen() {
       </div>
       {view && <CheckInButton view={view} />}
     </section>
-    {error && !view && <div className="home-card home-error" role="alert"><p>{error}</p><button className="cf-btn" onClick={() => void trip.refresh()}>Réessayer</button></div>}
-    {!view && loading && <div className="home-grid" aria-busy="true"><div className="home-card home-skeleton" style={{ minHeight: 360 }} /><div className="home-side"><div className="home-card home-skeleton" style={{ minHeight: 220 }} /><div className="home-card home-skeleton" style={{ minHeight: 220 }} /></div></div>}
-    {view && <div className="home-grid">
+    {introDone && error && !view && <div className="home-card home-error" role="alert"><p>{error}</p><button className="cf-btn" onClick={() => void trip.refresh()}>Réessayer</button></div>}
+    {(!introDone || (!view && loading)) && <div className="home-grid" aria-busy="true" role="status" aria-label="Chargement de votre voyage">
+      <div className="home-card home-skeleton cf-loading-box" style={{ minHeight: 360 }}><span className="cf-loading">Chargement…</span></div>
+      <div className="home-side">
+        <div className="home-card home-skeleton cf-loading-box" style={{ minHeight: 220 }}><span className="cf-loading">Chargement…</span></div>
+        <div className="home-card home-skeleton cf-loading-box" style={{ minHeight: 220 }}><span className="cf-loading">Chargement…</span></div>
+      </div>
+    </div>}
+    {view && introDone && <div className="home-grid">
       <div className="home-main">
         <BoardingPass view={view} />
-        <ServicesCard view={view} />
+        <VoyageRouteCard sailing={view.sailing} />
       </div>
       <div className="home-side">
         <CabinCard view={view} />
         <GroupCard view={view} />
         <MarineWeatherCard sailing={view.sailing} />
       </div>
+      {/* Services à bord : sur toute la largeur, sous les deux colonnes. */}
+      <div className="home-wide"><ServicesCard view={view} /></div>
     </div>}
     <DemoSwitcher />
   </main>

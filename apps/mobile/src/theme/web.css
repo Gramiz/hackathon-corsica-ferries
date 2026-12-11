@@ -61,3 +61,10 @@ button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-v
 /* Expo bloque le défilement du body : la page d'accueil défile dans son propre conteneur. */
 .cf-page-scroll { display:flex; flex-direction:column; height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior-y:contain; background:var(--cf-bg); }
 .cf-page-scroll>.cf-header { position:sticky; top:0; z-index:20; flex-shrink:0; }
+/* Indicateur « Chargement… » des emplacements de widgets (cercle qui tourne + libellé). */
+.cf-loading { display:inline-flex; align-items:center; gap:10px; font-size:14px; font-weight:700; letter-spacing:.3px; color:var(--cf-muted); }
+.cf-loading::before { content:''; width:18px; height:18px; border-radius:50%; border:2.5px solid currentColor; border-right-color:transparent; opacity:.8; animation:cf-spin .8s linear infinite; }
+.cf-loading--light { color:#FFFFFF; }
+.cf-loading-box { display:flex; align-items:center; justify-content:center; }
+@keyframes cf-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .cf-loading::before { animation:none; border-right-color:currentColor; opacity:.4; } }

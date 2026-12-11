@@ -8,7 +8,7 @@
 .intro-logo img { display:block; width:clamp(220px,34vw,440px); height:auto; margin:0 auto; }
 .intro-tagline { margin:6px 0 0; font-size:clamp(13px,1.6vw,17px); font-weight:800; letter-spacing:3px; text-transform:uppercase; animation:intro-tag .7s .8s ease-out both; }
 .intro-sea { position:absolute; left:0; right:0; top:58%; height:42%; }
-.intro-ship { --ship-w:clamp(260px,40vw,520px); position:absolute; width:var(--ship-w); overflow:visible; bottom:calc(100% - var(--ship-w) * .055); left:0; animation:intro-sail 2.6s cubic-bezier(.3,.1,.2,1) both, intro-bob 1.2s ease-in-out infinite alternate; filter:drop-shadow(0 6px 8px rgba(0,0,0,.18)); }
+.intro-ship { --ship-w:clamp(260px,40vw,520px); position:absolute; width:var(--ship-w); overflow:visible; bottom:calc(100% - var(--ship-w) * .055); left:0; will-change:transform; animation:intro-sail 2.6s cubic-bezier(.3,.1,.2,1) both, intro-bob 1.2s ease-in-out infinite alternate; filter:drop-shadow(0 6px 8px rgba(0,0,0,.18)); }
 .intro-wave { position:absolute; left:-10%; width:120%; height:44px; top:-22px; }
 .intro-wave path { fill:#252B6A; }
 .intro-wave--back { opacity:.55; top:-30px; animation:intro-wave 3s linear infinite; }
@@ -19,7 +19,8 @@
 @keyframes intro-sun { to { transform:translateX(-50%) scale(1); } }
 @keyframes intro-logo { from { opacity:0; transform:translateY(24px) scale(.96); } to { opacity:1; transform:none; } }
 @keyframes intro-tag { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-@keyframes intro-sail { from { left:calc(-1 * var(--ship-w) - 4%); } to { left:calc(50% - var(--ship-w) / 2); } }
+/* Déplacement par transform (composité par le GPU) plutôt que par `left`, qui recalcule la mise en page à chaque image. */
+@keyframes intro-sail { from { transform:translateX(calc(-100% - 4vw)); } to { transform:translateX(calc(50vw - 50%)); } }
 @keyframes intro-bob { from { translate:0 0; rotate:-1deg; } to { translate:0 -5px; rotate:1deg; } }
 @keyframes intro-wave { from { transform:translateX(0); } to { transform:translateX(-12.5%); } }
 @media (prefers-reduced-motion: reduce) { .intro { display:none; } }

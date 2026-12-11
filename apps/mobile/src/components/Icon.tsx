@@ -18,7 +18,7 @@ const icons = {
   mail: ['envelope', 'mail-outline'], lock: ['lock', 'lock-closed-outline'], ticket: ['ticket', 'ticket-outline'],
   pets: ['pawprint', 'paw-outline'], qr: ['qrcode.viewfinder', 'qr-code-outline'], home: ['house', 'home-outline'], key: ['key', 'key-outline'],
   food: ['fork.knife', 'restaurant-outline'], wifi: ['wifi', 'wifi-outline'], sun: ['sun.max', 'sunny-outline'], moon: ['moon.stars', 'moon-outline'], cloudMoon: ['cloud.moon', 'cloudy-night-outline'], cloudSun: ['cloud.sun', 'partly-sunny-outline'], cloud: ['cloud', 'cloudy-outline'], rain: ['cloud.rain', 'rainy-outline'], storm: ['cloud.bolt', 'thunderstorm-outline'], snow: ['snowflake', 'snow-outline'], water: ['drop', 'water-outline'], thermometer: ['thermometer', 'thermometer-outline'], wind: ['wind', 'flag-outline'], waves: ['water.waves', 'boat-outline'], lounge: ['cup.and.saucer', 'cafe-outline'],
-  exit: ['rectangle.portrait.and.arrow.right', 'exit-outline'], compass: ['location.north', 'compass-outline'],
+  exit: ['rectangle.portrait.and.arrow.right', 'exit-outline'], compass: ['location.north', 'compass-outline'], play: ['play.fill', 'play'], pause: ['pause.fill', 'pause'],
 } as const;
 export type IconName = keyof typeof icons;
 export function Icon({ name, size = 22, color = '#252B6A' }: { name: IconName; size?: number; color?: string }) {
