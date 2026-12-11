@@ -100,7 +100,7 @@ export function ServicesCard({ view }: { view: ReservationView }) {
         <strong>{euros(total)}</strong>
       </div>
       {!!issue && <p className="sv-error" role="alert">{issue}</p>}
-      {confirmed && <p className="sv-done" role="status"><Icon name="check" size={16} color="currentColor" />{chosen.length ? 'Ajouté à votre voyage.' : 'Services retirés de votre voyage.'}</p>}
+      {confirmed && <div className="sv-done" role="status"><Icon name="check" size={16} color="currentColor" />{chosen.length ? 'Ajouté à votre voyage.' : 'Services retirés de votre voyage.'}</div>}
       <button className="cf-btn" disabled={busy || (!changed && !issue)} onClick={() => void save()}>
         {busy ? 'Enregistrement…' : hasSaved ? (chosen.length ? 'Mettre à jour' : 'Retirer mes services') : 'Ajouter à mon voyage'}<Icon name="check" size={18} color="currentColor" />
       </button>
